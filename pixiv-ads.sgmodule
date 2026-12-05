@@ -1,10 +1,14 @@
 #!name=Pixiv 去广告
-#!desc=拦截 Pixiv 登录令牌响应，把账号标记为高级会员以去除底部广告。改编自墨鱼 ddgksf2013 的 pixivAds.js（去混淆重写，逻辑一致）。需要开启 MITM 并信任 Surge 证书；安装后重启 Pixiv 或重新登录生效。
+#!desc=v2 三层：登录令牌标记高级会员（改编自墨鱼 ddgksf2013 pixivAds.js）+ socdm 底栏广告空响应 + pixon 广告域名拦截。需要开启 MITM 并信任 Surge 证书；安装/更新后重启 Pixiv 或重新登录生效。
 #!author=ddgksf2013（原作） / Surge 适配版
 #!category=去广告
 
+[Rule]
+DOMAIN,open-pixon.ads-pixiv.net,REJECT
+
 [Script]
-pixiv-ads = type=http-response, pattern=^https?:\/\/oauth\.secure\.pixiv\.net\/auth\/token, requires-body=1, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js
+pixiv-ads = type=http-response, pattern=^https?:\/\/oauth\.secure\.pixiv\.net\/auth\/token, requires-body=1, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=2
+pixiv-socdm = type=http-request, pattern=^https?:\/\/d\.socdm\.com\/adsv\/, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=2
 
 [MITM]
-hostname = %APPEND% oauth.secure.pixiv.net
+hostname = %APPEND% oauth.secure.pixiv.net, d.socdm.com
