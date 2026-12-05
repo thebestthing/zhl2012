@@ -1,5 +1,5 @@
 #!name=Pixiv 去广告
-#!desc=v2 三层：登录令牌标记高级会员（改编自墨鱼 ddgksf2013 pixivAds.js）+ socdm 底栏广告空响应 + pixon 广告域名拦截。需要开启 MITM 并信任 Surge 证书；安装/更新后重启 Pixiv 或重新登录生效。
+#!desc=v3：去广告三层（令牌标记会员 + socdm 底栏空响应 + pixon 域名拦截）＋本地浏览记录（记录看过的作品，浏览记录页用本地存档显示；只记装后看过的）。需要开启 MITM 并信任 Surge 证书；安装/更新后重启 Pixiv 生效。
 #!author=ddgksf2013（原作） / Surge 适配版
 #!category=去广告
 
@@ -7,8 +7,12 @@
 DOMAIN,open-pixon.ads-pixiv.net,REJECT
 
 [Script]
-pixiv-ads = type=http-response, pattern=^https?:\/\/oauth\.secure\.pixiv\.net\/auth\/token, requires-body=1, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=2
-pixiv-socdm = type=http-request, pattern=^https?:\/\/d\.socdm\.com\/adsv\/, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=2
+pixiv-ads = type=http-response, pattern=^https?:\/\/oauth\.secure\.pixiv\.net\/auth\/token, requires-body=1, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=3
+pixiv-socdm = type=http-request, pattern=^https?:\/\/d\.socdm\.com\/adsv\/, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=3
+pixiv-hist-illusts = type=http-request, pattern=^https?:\/\/app-api\.pixiv\.net\/v1\/user\/browsing-history\/illusts, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=3
+pixiv-hist-novels = type=http-request, pattern=^https?:\/\/app-api\.pixiv\.net\/v1\/user\/browsing-history\/novels, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=3
+pixiv-rec-illust = type=http-response, pattern=^https?:\/\/app-api\.pixiv\.net\/v1\/illust\/detail, requires-body=1, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=3
+pixiv-rec-novel = type=http-response, pattern=^https?:\/\/app-api\.pixiv\.net\/v1\/novel\/detail, requires-body=1, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pixiv-ads.js?v=3
 
 [MITM]
-hostname = %APPEND% oauth.secure.pixiv.net, d.socdm.com
+hostname = %APPEND% oauth.secure.pixiv.net, d.socdm.com, app-api.pixiv.net
