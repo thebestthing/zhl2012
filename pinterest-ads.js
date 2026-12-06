@@ -1,19 +1,35 @@
 /***********************************
-> 应用名称：Pinterest 去广告（Surge 版）
-> 原作：sontt9/CoSN 的 pinterest.js（已逐行核查：只过滤响应 JSON，
->   不联网、不读写存储、不发通知）
-> 适配：小恩老弟（重写组织结构，判定字段与覆盖接口与原作一致）
-> 原理：Pinterest App 的广告是混在信息流里的「推广 Pin」，由
->   api.pinterest.com 的 v3 接口下发，带有明确的推广标记字段。
->   本脚本在响应里把带标记的内容剔除，其余原样放行；解析失败
->   或没有广告时返回原始响应，不影响正常使用。
-> 覆盖接口：主页信息流、搜索、画板灵感流、相关推荐、Shuffles。
+> 应用名称：Pinterest 去广告（Surge 版）v2
+> 原作：sontt9/CoSN 的 pinterest.js（广告判定，已逐行核查）；
+>   「推荐点子栏」字段签名取自 SysAdminDoc/HushPinterest 的
+>   HomeSuggestions 实现（按其模型字段说明移植到 JSON 层）。
+> 适配：小恩老弟。仅本地过滤响应，不联网、不存储、不外传。
+> 处理两类东西：
+>   1) 推广 Pin：接口下发时带 is_promoted 等标记字段，剔除；
+>   2) 「为你的图板推荐的更多点子」推荐栏：两种形态——
+>      a. 图板点子卡：同时带 board_id / board_name / header_text /
+>         image_dominant_color_rgb 且没有 story_type 的条目；
+>      b. 特定 story_type 的推荐行（homefeed_more_ideas_* 等）。
+>      只在主页流和搜索页处理这两类，图板自己的点子页不动。
+> 解析失败或无可移除内容时原样放行，不影响正常使用。
 ***********************************/
 
 (function () {
   var url = (typeof $request !== "undefined" && $request && $request.url) || "";
   var TARGET =
     /^https:\/\/api\.pinterest\.com\/v3\/(?:feeds\/home|search\/tab|boards\/[^/]+\/ideas\/feed|pins\/[^/]+\/related\/modules|users\/me\/shuffles)\/(?:\?|$)/;
+  // 推荐栏只在主页流 / 搜索页处理（图板自己的点子页保留其内容）
+  var SUGGESTION_SCOPE =
+    /^https:\/\/api\.pinterest\.com\/v3\/(?:feeds\/home|search\/tab)\/(?:\?|$)/.test(url);
+
+  var SUGGESTION_STORY_TYPES = {
+    homefeed_more_ideas_feed_story: true,
+    homefeed_more_ideas_header: true,
+    boards_more_ideas_feed_upsell_list_items: true,
+    boards_more_ideas_feed_upsell_list_cards: true,
+    homefeed_interest_exploration_module: true,
+    blended_module_type_topics_board_recs: true,
+  };
 
   function isPromoted(item) {
     if (!item || typeof item !== "object") return false;
@@ -37,13 +53,32 @@
     return false;
   }
 
+  function isSuggestion(item) {
+    if (!item || typeof item !== "object") return false;
+    var st = item.story_type;
+    if (typeof st === "string" && SUGGESTION_STORY_TYPES[st.toLowerCase()]) {
+      return true;
+    }
+    // 图板点子卡：四个字段齐全且没有 story_type（普通 Pin/Story 都不会同时具备）
+    if (
+      (st === undefined || st === null) &&
+      item.board_id != null &&
+      item.board_name != null &&
+      item.header_text != null &&
+      item.image_dominant_color_rgb != null
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   // 递归清理已知内容集合；story 容器被掏空后一并丢弃
   function sanitize(value, stats) {
     if (Array.isArray(value)) {
       var out = [];
       for (var i = 0; i < value.length; i++) {
         var item = value[i];
-        if (isPromoted(item)) {
+        if (isPromoted(item) || (SUGGESTION_SCOPE && isSuggestion(item))) {
           stats.removed += 1;
           continue;
         }
@@ -90,7 +125,7 @@
     var stats = { removed: 0 };
     obj.data = sanitize(obj.data, stats);
     if (stats.removed > 0) {
-      console.log("Pinterest 去广告：移除推广内容 " + stats.removed + " 条");
+      console.log("Pinterest 去广告：移除推广/推荐内容 " + stats.removed + " 条");
       $done({ body: JSON.stringify(obj) });
     } else {
       $done({});

@@ -1,14 +1,14 @@
 #!name=Pinterest 去广告
-#!desc=过滤 Pinterest App 主页流/搜索/画板灵感流/相关推荐/Shuffles 中的推广 Pin（改编自 sontt9/CoSN 的 pinterest.js，已逐行核查：仅本地过滤响应，不联网不外传）。需要开启 MITM 并信任 Surge 证书。
-#!author=sontt9/CoSN（原作） / Surge 适配版
+#!desc=v2：过滤推广 Pin ＋ 去掉「为你的图板推荐的更多点子」推荐栏（主页流/搜索页）。广告判定改编自 sontt9/CoSN 的 pinterest.js，推荐栏字段签名取自 HushPinterest；仅本地过滤响应，不联网不外传。需要开启 MITM 并信任 Surge 证书。
+#!author=sontt9/CoSN、SysAdminDoc/HushPinterest（原作） / Surge 适配版
 #!category=去广告
 
 [Script]
-pinterest-home = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/feeds\/home\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js, timeout=10
-pinterest-search = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/search\/tab\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js, timeout=10
-pinterest-board-ideas = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/boards\/[^/]+\/ideas\/feed\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js, timeout=10
-pinterest-related = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/pins\/[^/]+\/related\/modules\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js, timeout=10
-pinterest-shuffles = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/users\/me\/shuffles\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js, timeout=10
+pinterest-home = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/feeds\/home\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js?v=2, timeout=10
+pinterest-search = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/search\/tab\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js?v=2, timeout=10
+pinterest-board-ideas = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/boards\/[^/]+\/ideas\/feed\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js?v=2, timeout=10
+pinterest-related = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/pins\/[^/]+\/related\/modules\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js?v=2, timeout=10
+pinterest-shuffles = type=http-response, pattern=^https:\/\/api\.pinterest\.com\/v3\/users\/me\/shuffles\/(?:\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/pinterest-ads.js?v=2, timeout=10
 
 [MITM]
 hostname = %APPEND% api.pinterest.com
