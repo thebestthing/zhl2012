@@ -1,0 +1,12 @@
+#!name=SideStore 本地回环
+#!desc=把 10.7.0.1 反射回本机替代 LocalDevVPN/StosVPN，供 SideStore 自动续签。需开启 Surge 增强模式(VIF)。reflect 已在 Surge iOS 6.2.0+ 移除，本模块仅适用于 Surge iOS 5.23.0-6.1.x，升级到 6.2+ 后模块会自动停用，请改用 LocalDevVPN。
+#!system=ios
+#!requirement=CORE_VERSION>=6010000 && CORE_VERSION<6013000 && SYSTEM=='iOS'
+#!author=小恩老弟
+
+[General]
+ipv6-vif = disabled
+tun-included-routes = %INSERT% 10.7.0.1/32
+
+[IP Rewrite]
+10.7.0.1 = reflect
