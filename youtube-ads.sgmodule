@@ -1,22 +1,11 @@
 #!name=YouTube 去广告
-#!desc=v1：三层去广告（规则拦截广告请求 + URL 重写去广告参数 + 脚本删除 youtubei 响应中的 adPlacements/playerAds/adSlots 等广告字段）。仅本地改写，不联网不外传，不伪造 Premium。需要开启 MITM 并信任 Surge 证书，安装后重启 YouTube 生效。注意：服务端硬插广告（SSAI）去不掉；iOS App 的 protobuf 二进制响应脚本会原样放行，App 内贴片广告可能仍在（那种情况可用 Maasea 的 YouTube.Enhance 模块）。改写官方接口响应理论上可能触发账号风控，介意勿装。
-#!author=自写实现（思路参考 Maasea/sgmodule、app2smile/rules、ConnersHua/RuleGo）
+#!desc=v2：自写可审实现。删除 youtubei player/get_watch 响应中的广告字段（App protobuf 二进制删 adPlacements/adSlots，网页版 JSON 同理），initplayback 加密通道回空响应逼 App 退回 player 接口。无规则拦截、无 URL 重写，删不掉原样放行，不卡播放。仅本地改写，不联网不外传，不伪造 Premium。需要开启 MITM 并信任 Surge 证书，安装后彻底关掉 YouTube 再打开。局限：服务端硬插广告（SSAI）去不掉；信息流/Shorts 广告未处理。改写官方接口响应理论上可能触发账号风控，介意勿装。App 全量去广告备选：Maasea YouTube.Enhance（https://raw.githubusercontent.com/Maasea/sgmodule/master/YouTube.Enhance.sgmodule，混淆打包不可审，且 initplayback 走作者第三方 Worker）。
+#!author=自写实现（字段号参考 DualSubs/YouTube 公开 schema 与 Maasea 公开脚本 schema 定义）
 #!category=去广告
 
-[Rule]
-# 强制 googlevideo 走 TCP，MITM/重写才能生效（社区模块通用做法）
-AND,((PROTOCOL,UDP),(DEST-PORT,443),(DOMAIN-SUFFIX,googlevideo.com)),REJECT-NO-DROP
-
-[URL Rewrite]
-^https?:\/\/youtubei\.googleapis\.com\/youtubei\/v\d\/player\/ad_break - reject
-^https?:\/\/(www|s)\.youtube\.com\/api\/stats\/ads - reject
-^https?:\/\/(www|s)\.youtube\.com\/(pagead|ptracking) - reject
-^https?:\/\/s\.youtube\.com\/api\/stats\/qoe\?adcontext - reject
-(^https?:\/\/[\w-]+\.googlevideo\.com\/(?!dclk_video_ads).+?)&ctier=L(&.+?),ctier,(.+) $1$2$3 header
-^https?:\/\/[\w-]+\.googlevideo\.com\/(?!(dclk_video_ads|videoplayback\?)).+&oad - reject
-
 [Script]
-youtube-ads-player = type=http-response, pattern=^https:\/\/(youtubei\.googleapis\.com|www\.youtube\.com|m\.youtube\.com)\/youtubei\/v1\/(player|next|browse|search|get_watch|reel\/reel_watch_sequence)(\?|$), requires-body=1, max-size=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/youtube-ads.js?v=1, timeout=10
+youtube-ads-player = type=http-response, pattern=^https:\/\/(youtubei\.googleapis\.com|www\.youtube\.com|m\.youtube\.com)\/youtubei\/v1\/(player|get_watch)(\?|$), requires-body=1, max-size=-1, binary-body-mode=1, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/youtube-ads.js?v=2, timeout=20
+youtube-ads-init = type=http-request, pattern=^https?:\/\/[\w-]+\.googlevideo\.com\/initplayback.+&ack.*, requires-body=0, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/youtube-ads-init.js?v=2, timeout=10
 
 [MITM]
-hostname = %APPEND% youtubei.googleapis.com, www.youtube.com, m.youtube.com, s.youtube.com, *.googlevideo.com
+hostname = %APPEND% youtubei.googleapis.com, www.youtube.com, m.youtube.com, *.googlevideo.com
