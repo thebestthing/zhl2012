@@ -1,0 +1,13 @@
+#!name=Surge 配置每日同步 GitHub
+#!desc=每天凌晨 3 点把当前 Surge 配置全文、模块/规则/策略组摘要、日志摘要（事件+最近请求+流量，Surge 无日志全文导出 API）上传到你的 GitHub 私有仓库。参数：TOKEN 填 fine-grained token（只给目标仓库 Contents 读写）；REPO 仓库 owner/repo；DIR 仓库内目录；SENSITIVE 填 true 上传含节点密码的完整配置（默认 false 打码版，仓库务必私有）；NOTIFY 成功是否通知。点面板可手动立即同步。
+#!author=小恩老弟
+#!category=备份
+#!arguments=TOKEN:,REPO:thebestthing/muse-backup,DIR:surge,SENSITIVE:false,NOTIFY:true
+#!arguments-desc=TOKEN: GitHub fine-grained token（只给目标仓库 Contents 读写）；REPO: owner/repo；DIR: 仓库内目录；SENSITIVE: true=完整配置含敏感字段；NOTIFY: 成功通知开关
+
+[Script]
+Surge配置同步 = type=cron, cronexp="0 3 * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-backup.js?v=1, argument="TOKEN={{{TOKEN}}}&REPO={{{REPO}}}&DIR={{{DIR}}}&SENSITIVE={{{SENSITIVE}}}&NOTIFY={{{NOTIFY}}}"
+Surge配置同步面板 = type=generic, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-backup-panel.js?v=1
+
+[Panel]
+Surge配置同步 = script-name=Surge配置同步面板, title="Surge 配置同步", content="加载中…", style=info, update-interval=3600
