@@ -1,10 +1,10 @@
 #!name=Surge 配置统计
-#!desc=面板统计当前 Surge 配置：出站模式、MITM/脚本/重写开关、节点与策略组数、各组选项、规则总数与类型/指向分布、已启用模块数与内容构成、脚本数、外部资源、流量。数据经 Surge 官方 $httpAPI 本地读取，不联网不外传；接口拿不到的项面板标注「不可读」。注：外部订阅节点数需 iOS 6.0+，模块内容构成需 iOS 6.0+，旧版自动降级显示。
+#!desc=面板统计当前 Surge 配置：出站模式、MITM/脚本/重写开关、节点与策略组数、各组选项 TOP、规则总数与类型/指向占比/来源 TOP、已启用模块数与内容构成、脚本数与类型占比、外部资源、流量。数据经 Surge 官方 $httpAPI 本地读取，不联网不外传；接口拿不到的项面板标注「不可读」。注：外部订阅节点数需 iOS 6.0+，模块内容构成需 iOS 6.0+，旧版自动降级显示。
 #!author=小恩老弟
 #!category=面板
 
 [Script]
-Surge配置统计 = type=generic, timeout=20, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-stats.js?v=1
+Surge配置统计 = type=generic, timeout=20, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-stats.js?v=2
 
 [Panel]
-Surge配置统计 = script-name=Surge配置统计, title="Surge 配置统计", content="加载中…", style=info, update-interval=300
+Surge配置统计 = script-name=Surge配置统计, title="Surge 配置统计 v2", content="加载中…", style=info, update-interval=300
