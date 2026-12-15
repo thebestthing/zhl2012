@@ -1,0 +1,567 @@
+# NAME: china-direct（国内应用/网站/银行支付直连精选）
+# AUTHOR: hl 自用整理；域名为各机构官方主域名
+# 全量覆盖由模块引用的上游规则集承担（blackmatrix7 China、Loyalsoldier direct/cncidr），本表为显式精选+银行支付专节
+# UPDATED: 2026-12-15
+
+# ===== 一、银行（国有大行+邮储） =====
+# 工商银行
+DOMAIN-SUFFIX,icbc.com.cn
+# 工商银行
+DOMAIN-SUFFIX,icbc-ltd.com
+# 农业银行
+DOMAIN-SUFFIX,abchina.com
+# 农业银行
+DOMAIN-SUFFIX,abchina.com.cn
+# 中国银行
+DOMAIN-SUFFIX,boc.cn
+# 中国银行
+DOMAIN-SUFFIX,bankofchina.com
+# 建设银行
+DOMAIN-SUFFIX,ccb.com
+# 建设银行
+DOMAIN-SUFFIX,ccb.com.cn
+# 交通银行
+DOMAIN-SUFFIX,bankcomm.com
+# 邮储银行
+DOMAIN-SUFFIX,psbc.com
+
+# ===== 二、银行（股份制） =====
+# 招商银行
+DOMAIN-SUFFIX,cmbchina.com
+# 招商银行
+DOMAIN-SUFFIX,cmb.com
+# 平安银行
+DOMAIN-SUFFIX,pingan.com
+# 平安银行
+DOMAIN-SUFFIX,bank.pingan.com
+# 浦发银行
+DOMAIN-SUFFIX,spdb.com.cn
+# 兴业银行
+DOMAIN-SUFFIX,cib.com.cn
+# 民生银行
+DOMAIN-SUFFIX,cmbc.com.cn
+# 光大银行
+DOMAIN-SUFFIX,cebbank.com
+# 中信银行
+DOMAIN-SUFFIX,citicbank.com
+# 中信
+DOMAIN-SUFFIX,citic.com
+# 华夏银行
+DOMAIN-SUFFIX,hxb.com.cn
+# 广发银行
+DOMAIN-SUFFIX,cgbchina.com.cn
+# 渤海银行
+DOMAIN-SUFFIX,cbhb.com.cn
+# 浙商银行
+DOMAIN-SUFFIX,czbank.com
+# 恒丰银行
+DOMAIN-SUFFIX,hfbank.com.cn
+# 北京银行
+DOMAIN-SUFFIX,bankofbeijing.com.cn
+# 上海银行
+DOMAIN-SUFFIX,bosc.cn
+# 江苏银行
+DOMAIN-SUFFIX,jsbchina.cn
+# 南京银行
+DOMAIN-SUFFIX,njcb.com.cn
+# 宁波银行
+DOMAIN-SUFFIX,nbcb.com.cn
+# 杭州银行
+DOMAIN-SUFFIX,hzbank.com.cn
+# 徽商银行
+DOMAIN-SUFFIX,hsbank.com.cn
+# 广州银行
+DOMAIN-SUFFIX,gzcb.com.cn
+# 广州农商
+DOMAIN-SUFFIX,grcbank.com
+# 深圳农商
+DOMAIN-SUFFIX,4001961200.com
+# 成都银行
+DOMAIN-SUFFIX,bocd.com.cn
+# 重庆银行
+DOMAIN-SUFFIX,cqcbank.com
+# 长沙银行
+DOMAIN-SUFFIX,cscb.cn
+# 郑州银行
+DOMAIN-SUFFIX,zzbank.cn
+# 青岛银行
+DOMAIN-SUFFIX,qdccb.com
+# 厦门国际银行
+DOMAIN-SUFFIX,xib.com.cn
+# 东莞银行
+DOMAIN-SUFFIX,dongguanbank.cn
+# 广东农信
+DOMAIN-SUFFIX,gdrcu.com
+# 潮州农商/广东农信
+DOMAIN-SUFFIX,gdrcc.com
+# 农村信用社联合
+DOMAIN-SUFFIX,rccchina.com
+
+# ===== 三、支付与金融基础设施 =====
+# 银联
+DOMAIN-SUFFIX,unionpay.com
+# 云闪付
+DOMAIN-SUFFIX,95516.com
+# 银联商务
+DOMAIN-SUFFIX,chinaums.com
+# 支付宝
+DOMAIN-SUFFIX,alipay.com
+# 支付宝
+DOMAIN-SUFFIX,alipay.cn
+# 蚂蚁集团
+DOMAIN-SUFFIX,antgroup.com
+# 网商银行
+DOMAIN-SUFFIX,mybank.cn
+# 微信支付
+DOMAIN-SUFFIX,wechatpay.cn
+# 财付通
+DOMAIN-SUFFIX,tenpay.com
+# 数字人民币/央行
+DOMAIN-SUFFIX,pbc.gov.cn
+# 数字人民币
+DOMAIN-SUFFIX,dccep.cn
+# Apple Pay/Apple 中国
+DOMAIN-SUFFIX,apple.com.cn
+# Apple
+DOMAIN-SUFFIX,icloud.com.cn
+# 京东金融
+DOMAIN-SUFFIX,jdjr.com
+# 京东支付
+DOMAIN-SUFFIX,chinabank.com.cn
+# 度小满
+DOMAIN-SUFFIX,duxiaoman.com
+# 微众银行
+DOMAIN-SUFFIX,webank.com
+# 连连支付
+DOMAIN-SUFFIX,lianlianpay.com
+# 拉卡拉
+DOMAIN-SUFFIX,lakala.com
+# 汇付天下
+DOMAIN-SUFFIX,huifu.com
+# 易宝支付
+DOMAIN-SUFFIX,yeepay.com
+# 快钱
+DOMAIN-SUFFIX,99bill.com
+# 银盛支付
+DOMAIN-SUFFIX,yinsheng.com
+# 证监会
+DOMAIN-SUFFIX,csrc.gov.cn
+# 银保监/金融监管总局
+DOMAIN-SUFFIX,nfra.gov.cn
+# 上交所
+DOMAIN-SUFFIX,sse.com.cn
+# 深交所
+DOMAIN-SUFFIX,szse.cn
+# 北交所
+DOMAIN-SUFFIX,bse.cn
+# 东方财富
+DOMAIN-SUFFIX,eastmoney.com
+# 同花顺
+DOMAIN-SUFFIX,10jqka.com.cn
+# 雪球
+DOMAIN-SUFFIX,xueqiu.com
+# 天天基金
+DOMAIN-SUFFIX,1234567.com.cn
+
+# ===== 四、社交与通讯 =====
+# 微信
+DOMAIN-SUFFIX,weixin.qq.com
+# 微信
+DOMAIN-SUFFIX,wechat.com
+# 腾讯
+DOMAIN-SUFFIX,tencent.com
+# QQ
+DOMAIN-SUFFIX,qq.com
+# QQ
+DOMAIN-SUFFIX,qzone.qq.com
+# 企业微信
+DOMAIN-SUFFIX,work.weixin.qq.com
+# 微博
+DOMAIN-SUFFIX,weibo.com
+# 微博
+DOMAIN-SUFFIX,weibo.cn
+# 新浪
+DOMAIN-SUFFIX,sina.com.cn
+# 新浪
+DOMAIN-SUFFIX,sinaimg.cn
+# 小红书
+DOMAIN-SUFFIX,xiaohongshu.com
+# 小红书
+DOMAIN-SUFFIX,xhscdn.com
+# 知乎
+DOMAIN-SUFFIX,zhihu.com
+# 豆瓣
+DOMAIN-SUFFIX,douban.com
+# 豆瓣
+DOMAIN-SUFFIX,doubanio.com
+# 贴吧/百度
+DOMAIN-SUFFIX,baidu.com
+# 百度
+DOMAIN-SUFFIX,bdstatic.com
+# 百度
+DOMAIN-SUFFIX,bcebos.com
+# 钉钉
+DOMAIN-SUFFIX,dingtalk.com
+# 飞书
+DOMAIN-SUFFIX,feishu.cn
+# 飞书
+DOMAIN-SUFFIX,larkoffice.com
+# 陌陌
+DOMAIN-SUFFIX,immomo.com
+# 探探
+DOMAIN-SUFFIX,tantanapp.com
+# Soul
+DOMAIN-SUFFIX,soulapp.cn
+# 即刻
+DOMAIN-SUFFIX,okjike.com
+
+# ===== 五、短视频与直播 =====
+# 抖音
+DOMAIN-SUFFIX,douyin.com
+# 抖音
+DOMAIN-SUFFIX,douyinvod.com
+# 字节跳动
+DOMAIN-SUFFIX,bytedance.com
+# 抖音 CDN
+DOMAIN-SUFFIX,bytecdn.cn
+# 抖音 CDN
+DOMAIN-SUFFIX,pstatp.com
+# 字节 CDN
+DOMAIN-SUFFIX,byteimg.com
+# 快手
+DOMAIN-SUFFIX,kuaishou.com
+# 快手
+DOMAIN-SUFFIX,kwimgs.com
+# 快手
+DOMAIN-SUFFIX,yximgs.com
+# B站
+DOMAIN-SUFFIX,bilibili.com
+# B站 CDN
+DOMAIN-SUFFIX,bilivideo.com
+# B站
+DOMAIN-SUFFIX,hdslb.com
+# B站
+DOMAIN-SUFFIX,b23.tv
+# 西瓜视频
+DOMAIN-SUFFIX,ixigua.com
+# 今日头条
+DOMAIN-SUFFIX,toutiao.com
+# 今日头条 CDN
+DOMAIN-SUFFIX,toutiaocdn.com
+# 虎牙
+DOMAIN-SUFFIX,huya.com
+# 斗鱼
+DOMAIN-SUFFIX,douyu.com
+# YY
+DOMAIN-SUFFIX,yy.com
+# 小宇宙
+DOMAIN-SUFFIX,xiaoyuzhoufm.com
+# 喜马拉雅
+DOMAIN-SUFFIX,ximalaya.com
+# 喜马拉雅
+DOMAIN-SUFFIX,xmcdn.com
+# 荔枝
+DOMAIN-SUFFIX,lizhi.fm
+# 蜻蜓FM
+DOMAIN-SUFFIX,qingting.fm
+
+# ===== 六、电商与本地生活 =====
+# 淘宝
+DOMAIN-SUFFIX,taobao.com
+# 天猫
+DOMAIN-SUFFIX,tmall.com
+# 阿里 CDN
+DOMAIN-SUFFIX,alicdn.com
+# 阿里巴巴
+DOMAIN-SUFFIX,alibaba.com
+# 1688
+DOMAIN-SUFFIX,1688.com
+# 闲鱼
+DOMAIN-SUFFIX,goofish.com
+# 京东
+DOMAIN-SUFFIX,jd.com
+# 京东 CDN
+DOMAIN-SUFFIX,360buyimg.com
+# 京东
+DOMAIN-SUFFIX,jdcdn.com
+# 拼多多
+DOMAIN-SUFFIX,pinduoduo.com
+# 拼多多
+DOMAIN-SUFFIX,yangkeduo.com
+# 拼多多 CDN
+DOMAIN-SUFFIX,pddpic.com
+# 美团
+DOMAIN-SUFFIX,meituan.com
+# 美团 CDN
+DOMAIN-SUFFIX,meituan.net
+# 大众点评
+DOMAIN-SUFFIX,dianping.com
+# 饿了么
+DOMAIN-SUFFIX,ele.me
+# 饿了么 CDN
+DOMAIN-SUFFIX,elemecdn.com
+# 转转
+DOMAIN-SUFFIX,zhuanzhuan.com
+# 得物
+DOMAIN-SUFFIX,dewu.com
+# 得物 CDN
+DOMAIN-SUFFIX,dewucdn.com
+# 苏宁
+DOMAIN-SUFFIX,suning.com
+# 唯品会
+DOMAIN-SUFFIX,vip.com
+# 网易严选
+DOMAIN-SUFFIX,you.163.com
+# 盒马
+DOMAIN-SUFFIX,freshippo.com
+# 叮咚买菜
+DOMAIN-SUFFIX,dingdongmaicai.com
+# 朴朴
+DOMAIN-SUFFIX,pupumall.com
+# 美团优选/多多买菜
+DOMAIN-SUFFIX,pinduoduo.net
+# 高德地图
+DOMAIN-SUFFIX,amap.com
+# 百度地图
+DOMAIN-SUFFIX,map.baidu.com
+# 腾讯地图
+DOMAIN-SUFFIX,map.qq.com
+# 滴滴
+DOMAIN-SUFFIX,didiglobal.com
+# 滴滴
+DOMAIN-SUFFIX,xiaojukeji.com
+# 哈啰
+DOMAIN-SUFFIX,hellobike.com
+# 曹操出行
+DOMAIN-SUFFIX,caocaokeji.cn
+# 贝壳找房
+DOMAIN-SUFFIX,ke.com
+# 链家
+DOMAIN-SUFFIX,lianjia.com
+# 安居客
+DOMAIN-SUFFIX,anjuke.com
+# 58同城
+DOMAIN-SUFFIX,58.com
+# 赶集
+DOMAIN-SUFFIX,ganji.com
+
+# ===== 七、影音娱乐 =====
+# 爱奇艺
+DOMAIN-SUFFIX,iqiyi.com
+# 爱奇艺 CDN
+DOMAIN-SUFFIX,iqiyipic.com
+# 爱奇艺
+DOMAIN-SUFFIX,71.am
+# 腾讯视频
+DOMAIN-SUFFIX,v.qq.com
+# 优酷
+DOMAIN-SUFFIX,youku.com
+# 优酷 CDN
+DOMAIN-SUFFIX,ykimg.com
+# 芒果TV
+DOMAIN-SUFFIX,mgtv.com
+# 搜狐视频
+DOMAIN-SUFFIX,tv.sohu.com
+# 乐视
+DOMAIN-SUFFIX,le.com
+# 网易云音乐
+DOMAIN-SUFFIX,music.163.com
+# 网易
+DOMAIN-SUFFIX,163.com
+# 网易 CDN
+DOMAIN-SUFFIX,126.net
+# QQ音乐
+DOMAIN-SUFFIX,y.qq.com
+# 酷狗
+DOMAIN-SUFFIX,kugou.com
+# 酷我
+DOMAIN-SUFFIX,kuwo.cn
+# 咪咕
+DOMAIN-SUFFIX,migu.cn
+# 咪咕视频
+DOMAIN-SUFFIX,miguvideo.com
+# 猫眼
+DOMAIN-SUFFIX,maoyan.com
+# 淘票票
+DOMAIN-SUFFIX,taopiaopiao.com
+# Keep
+DOMAIN-SUFFIX,gotokeep.com
+# Keep CDN
+DOMAIN-SUFFIX,keepcdn.com
+# 咕咚
+DOMAIN-SUFFIX,codoon.com
+# 悦跑圈
+DOMAIN-SUFFIX,joyrun.com
+
+# ===== 八、出行旅游 =====
+# 12306
+DOMAIN-SUFFIX,12306.cn
+# 中国铁路
+DOMAIN-SUFFIX,china-railway.com.cn
+# 携程
+DOMAIN-SUFFIX,ctrip.com
+# 携程 CDN
+DOMAIN-SUFFIX,ctripcdn.com
+# 去哪儿
+DOMAIN-SUFFIX,qunar.com
+# 飞猪
+DOMAIN-SUFFIX,fliggy.com
+# 同程
+DOMAIN-SUFFIX,ly.com
+# 马蜂窝
+DOMAIN-SUFFIX,mafengwo.cn
+# 途牛
+DOMAIN-SUFFIX,tuniu.com
+# 驴妈妈
+DOMAIN-SUFFIX,lvmama.com
+# 航旅纵横
+DOMAIN-SUFFIX,umetrip.com
+# 飞常准
+DOMAIN-SUFFIX,variflight.com
+# 国航
+DOMAIN-SUFFIX,airchina.com.cn
+# 南航
+DOMAIN-SUFFIX,csair.com
+# 东航
+DOMAIN-SUFFIX,ceair.com
+# 海航
+DOMAIN-SUFFIX,hnair.com
+# 春秋航空
+DOMAIN-SUFFIX,ch.com
+# 吉祥航空
+DOMAIN-SUFFIX,juneyaoair.com
+# 深圳航空
+DOMAIN-SUFFIX,shenzhenair.com
+# 厦门航空
+DOMAIN-SUFFIX,xiamenair.com
+
+# ===== 九、新闻资讯与门户 =====
+# 澎湃新闻
+DOMAIN-SUFFIX,thepaper.cn
+# 财新
+DOMAIN-SUFFIX,caixin.com
+# 第一财经
+DOMAIN-SUFFIX,yicai.com
+# 界面新闻
+DOMAIN-SUFFIX,jiemian.com
+# 36氪
+DOMAIN-SUFFIX,36kr.com
+# 虎嗅
+DOMAIN-SUFFIX,huxiu.com
+# 钛媒体
+DOMAIN-SUFFIX,tmtpost.com
+# 新华网
+DOMAIN-SUFFIX,xinhuanet.com
+# 人民网
+DOMAIN-SUFFIX,people.com.cn
+# 央视网
+DOMAIN-SUFFIX,cctv.com
+# 中国新闻网
+DOMAIN-SUFFIX,chinanews.com.cn
+# 环球网
+DOMAIN-SUFFIX,huanqiu.com
+# 观察者网
+DOMAIN-SUFFIX,guancha.cn
+# 腾讯新闻
+DOMAIN-SUFFIX,news.qq.com
+# 网易新闻
+DOMAIN-SUFFIX,news.163.com
+# 搜狐
+DOMAIN-SUFFIX,sohu.com
+# 凤凰网
+DOMAIN-SUFFIX,ifeng.com
+
+# ===== 十、国内云与 CDN =====
+# 阿里云
+DOMAIN-SUFFIX,aliyun.com
+# 阿里云 CDN
+DOMAIN-SUFFIX,alikunlun.com
+# 阿里云 OSS
+DOMAIN-SUFFIX,aliyuncs.com
+# 腾讯云
+DOMAIN-SUFFIX,cloud.tencent.com
+# 腾讯云 CDN
+DOMAIN-SUFFIX,tencent-cloud.net
+# 腾讯云 COS
+DOMAIN-SUFFIX,myqcloud.com
+# 百度云
+DOMAIN-SUFFIX,cloud.baidu.com
+# 百度云 CDN
+DOMAIN-SUFFIX,bdydns.com
+# 七牛云
+DOMAIN-SUFFIX,qiniu.com
+# 七牛 CDN
+DOMAIN-SUFFIX,qiniucdn.com
+# 七牛
+DOMAIN-SUFFIX,clouddn.com
+# 又拍云
+DOMAIN-SUFFIX,upyun.com
+# 又拍 CDN
+DOMAIN-SUFFIX,upaiyun.com
+# 华为云
+DOMAIN-SUFFIX,huaweicloud.com
+# 天翼云
+DOMAIN-SUFFIX,ctyun.cn
+# 移动云
+DOMAIN-SUFFIX,10086.cn
+# 联通
+DOMAIN-SUFFIX,10010.com
+# 电信
+DOMAIN-SUFFIX,189.cn
+# 中国移动
+DOMAIN-SUFFIX,chinamobile.com
+# 网宿科技
+DOMAIN-SUFFIX,wangsu.com
+# 蓝汛
+DOMAIN-SUFFIX,chinacache.com
+# 金山云
+DOMAIN-SUFFIX,ksyun.com
+# UCloud
+DOMAIN-SUFFIX,ucloud.cn
+# 青云
+DOMAIN-SUFFIX,qingcloud.com
+# 火山引擎
+DOMAIN-SUFFIX,volcengine.com
+# 字节 CDN
+DOMAIN-SUFFIX,volccdn.com
+
+# ===== 十一、政务教育与公共服务 =====
+# 中国政府网
+DOMAIN-SUFFIX,gov.cn
+# 教育网
+DOMAIN-SUFFIX,edu.cn
+# 公安部
+DOMAIN-SUFFIX,mps.gov.cn
+# 交管12123
+DOMAIN-SUFFIX,122.gov.cn
+# 国家医保局
+DOMAIN-SUFFIX,nhsa.gov.cn
+# 人社部
+DOMAIN-SUFFIX,mohrss.gov.cn
+# 税务总局
+DOMAIN-SUFFIX,chinatax.gov.cn
+# 海关总署
+DOMAIN-SUFFIX,customs.gov.cn
+# 民航局
+DOMAIN-SUFFIX,caac.gov.cn
+# 气象局
+DOMAIN-SUFFIX,cma.gov.cn
+# 中国天气网
+DOMAIN-SUFFIX,weather.com.cn
+# 学信网
+DOMAIN-SUFFIX,chsi.com.cn
+# 中国教育考试网
+DOMAIN-SUFFIX,neea.edu.cn
+# 国家政务服务平台
+DOMAIN-SUFFIX,gjzwfw.gov.cn
+# 粤省事/广东政务
+DOMAIN-SUFFIX,gdzwfw.gov.cn
+# 广东省政府
+DOMAIN-SUFFIX,gd.gov.cn
+# 潮州市政府
+DOMAIN-SUFFIX,chaozhou.gov.cn
+
+# ===== 顶级域与关键词兜底 =====
+# .cn 全部直连（含 gov.cn/edu.cn）
+DOMAIN-SUFFIX,cn
+# 注：bank/pay 关键词会误伤海外域名，不启用；银行支付靠上表显式域名+上游全量集

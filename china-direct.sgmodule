@@ -1,0 +1,19 @@
+#!name=国内直连（应用/网站/银行支付）
+#!desc=国内应用、网站、银行支付 App 全部走 DIRECT。组成：自写精选表 269 条（银行支付专节+主流应用逐节标注）+ blackmatrix7 China 全量集（3752 条，自动更新）+ Loyalsoldier 直连域名/国内 IP/Apple 中国直连集（每日自动构建）+ GEOIP CN 兜底。用法：安装启用即可，模块规则优先于配置规则表、FINAL 之前生效；若你配置里有国内域名走代理的规则会被本模块覆盖。DNS 防污染建议：配置 [General] 里 dns-server 用国内 DNS（223.5.5.5 阿里 / 119.29.29.29 腾讯），并开启 always-real-ip 或按你现有配置；银行 App 若仍异常，先看 Surge 最近请求命中了哪条规则。规则源：github.com/blackmatrix7/ios_rule_script、github.com/Loyalsoldier/surge-rules，上游自动更新无需手动维护；精选表更新方式为改仓库 china-direct.list 后模块重新下载。
+#!author=hl 自用整理（上游规则源见 desc）
+#!category=分流规则
+
+[Rule]
+# 精选表：银行支付 + 主流应用显式域名（本仓库维护）
+RULE-SET,https://raw.githubusercontent.com/thebestthing/zhl2012/main/china-direct.list,DIRECT
+# blackmatrix7 China 全量集（国内网站/应用/CDN，自动更新）
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/China/China.list,DIRECT
+# Loyalsoldier 直连域名集（v2fly domain-list-community cn 数据，每日构建）
+RULE-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/direct.txt,DIRECT
+# Apple 中国大陆可直连域名（Apple Pay/ iCloud 中国区等）
+RULE-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/apple.txt,DIRECT
+# 国内 IP 段（17mon china_ip_list）
+RULE-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/cncidr.txt,DIRECT
+# 局域网 + GEOIP CN 兜底
+RULE-SET,LAN,DIRECT
+GEOIP,CN,DIRECT
