@@ -1,4 +1,4 @@
-// surge-ad-dns.js v1 — 广告拦截统计 + HTTPDNS 拦截审计 + DNS 解析质量面板
+// surge-ad-dns.js v2 — 广告拦截统计 + HTTPDNS 拦截审计 + DNS 解析质量 + DNS 整合（六层现状/收敛清单/HTTPDNS 覆盖）面板
 // 采集：cron 每 10 分钟 + 面板刷新时，经 $httpAPI 读 /v1/requests/recent，
 // 按请求 id 去重后累计进 $persistentStore（按天归档，保留 DAYS 天）。
 // 分类：策略为 REJECT* 的请求中，规则/来源含 HTTPDNS 的记 HTTPDNS 拦截，
@@ -18,6 +18,7 @@
   var TOP = Math.max(1, Math.min(10, parseInt(args.TOP, 10) || 5));
   var DNS_LIST = String(args.DNS || "223.5.5.5,119.29.29.29,1.1.1.1,8.8.8.8")
     .split(",").map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 6);
+  var PLAN = String(args.PLAN || "1") !== "0";
   var STORE_KEY = "surge-ad-dns-v1";
   var isCron = typeof $script !== "undefined" && $script && $script.type === "cron";
 
@@ -147,6 +148,76 @@
     }));
   }
 
+
+  // ---------- DNS 整合：读当前配置 ----------
+  var HTTPDNS_KNOWN = ["httpdns.alicdn.com","httpdns-api.aliyuncs.com","httpdns-sc.aliyuncs.com",
+    "dns.weixin.qq.com","httpdns.baidu.com","dig.bdurl.net","httpdns.volcengineapi.com",
+    "httpdns.meituan.com","httpdns.bilivideo.com","httpdns.music.163.com","httpdns.n.netease.com",
+    "httpdns.huaweicloud.com","httpdns.browser.miui.com","httpdns.ocloud.oppomobile.com",
+    "httpdns.ocloud.heytapmobi.com","dns.qq.com"];
+  function parseProfile(text) {
+    if (!text || typeof text !== "string") return null;
+    var g = function (key) {
+      var m = text.match(new RegExp("^" + key + "\\s*=\\s*(.+)$", "m"));
+      return m ? m[1].trim() : "";
+    };
+    var count = function (re) { var m = text.match(re); return m ? m.length : 0; };
+    var dnsScript = text.match(/^\*\s*=\s*script:([^\s#]+)/m);
+    var dnsArg = text.match(/type=dns,[^\n]*argument=([^\s#]+)/);
+    var covered = HTTPDNS_KNOWN.filter(function (d) { return text.indexOf(d) >= 0; });
+    return {
+      dnsServer: g("dns-server"), encDns: g("encrypted-dns-server"),
+      encFollow: g("encrypted-dns-follow-outbound-mode"), hijack: g("hijack-dns"),
+      scriptHost: dnsScript ? dnsScript[1] : "", scriptArg: dnsArg ? dnsArg[1] : "",
+      fries: count(/FROM-MODULE:🍟 Fries: 🌐 DNS enhanced/g),
+      dnspod: count(/FROM-MODULE:DNSPod-DoH/g),
+      warp: count(/FROM-MODULE:☁️ Cloudflare/g) + count(/FROM-MODULE:1\.1\.1\.1配置管理/g),
+      httpdnsRules: count(/FROM-MODULE:拦截HTTPDNS/g),
+      covered: covered, missing: HTTPDNS_KNOWN.filter(function (d) { return covered.indexOf(d) < 0; })
+    };
+  }
+  function fetchProfile() {
+    return new Promise(function (resolve) {
+      try {
+        $httpAPI("GET", "/v1/profiles/current", {}, function (r) {
+          var text = typeof r === "string" ? r : (r && (r.profile || r.content || r.text)) || "";
+          resolve(parseProfile(text));
+        });
+      } catch (e) { resolve(null); }
+    });
+  }
+  function integrationLines(pf, dnsRows) {
+    var L = [];
+    L.push("🧩 DNS 整合（当前生效层）");
+    if (!pf) { L.push("　配置接口不可读，无法判定六层现状"); return L; }
+    if (pf.scriptHost) L.push("　① DNS 脚本接管全部解析（* = script:" + pf.scriptHost + "）" +
+      (pf.scriptArg ? "，参数 " + pf.scriptArg.replace(/&/g, " ") : ""));
+    if (pf.encDns) L.push("　② 加密 DNS：" + pf.encDns + (pf.encFollow ? "（follow-outbound=" + pf.encFollow + "）" : "") +
+      (pf.scriptHost ? " ← 被①覆盖，基本不生效" : ""));
+    if (pf.dnsServer) L.push("　③ dns-server：" + pf.dnsServer + (pf.scriptHost || pf.encDns ? "（兜底）" : ""));
+    if (pf.hijack) L.push("　hijack-dns：" + pf.hijack);
+    if (pf.fries) L.push("　④ Fries DNS enhanced：" + pf.fries + " 条 Host 映射（静态映射，与解析层不冲突）");
+    if (pf.dnspod <= 1) L.push("　⑤ DNSPod-DoH/aliyun：已启用但配置里几乎无痕迹（" + pf.dnspod + " 行），属空转");
+    if (pf.warp) L.push("　⑥ 1.1.1.1/WARP：" + pf.warp + " 行（只管 WARP 注册，不参与日常解析）");
+    L.push("　HTTPDNS 覆盖：拦截规则 " + pf.httpdnsRules + " 条，主流域名 " +
+      pf.covered.length + "/" + HTTPDNS_KNOWN.length +
+      (pf.missing.length ? "，未覆盖 " + pf.missing.join("、") : "，全覆盖 ✅"));
+    if (PLAN) {
+      L.push("　📋 收敛清单（手动执行，脚本不能替你禁用模块）：");
+      var fastest = null;
+      (dnsRows || []).forEach(function (r) { if (r.g && r.g.ok && (!fastest || r.g.ms < fastest.g.ms)) fastest = r; });
+      if (pf.scriptHost && pf.encDns) {
+        L.push("　方案A（推荐）：禁用「DNS 脚本」，保留加密 DNS " + pf.encDns + " + dns-server 国内兜底");
+        L.push("　方案B：保留 DNS 脚本防污染，删 encrypted-dns-server 一行，避免双层");
+      }
+      L.push("　禁用空转：DNSPod-DoH、aliyun" + (pf.warp ? "；不用 WARP 再禁 1.1.1.1配置管理+Cloudflare WARP" : ""));
+      L.push("　保留：Fries DNS enhanced（Host 映射）、拦截HTTPDNS");
+      if (fastest) L.push("　实测最快 DNS：" + fastest.server + " " + fastest.g.ms + "ms，收敛后优先用它");
+      L.push("　预期：解析只剩一层，出问题一处排查；国内直连+银行域名解析更稳");
+    }
+    return L;
+  }
+
   // ---------- 面板 ----------
   function sorted(map) {
     return Object.keys(map).map(function (k) { return [k, map[k]]; })
@@ -157,7 +228,7 @@
     if (count > 0 && f < 1) f = 1; if (f > w) f = w;
     var s = ""; for (var i = 0; i < w; i++) s += i < f ? "▓" : "░"; return s;
   }
-  function build(store, dnsRows, recentOk) {
+  function build(store, dnsRows, recentOk, pf) {
     var L = [], today = dayStr(new Date());
     var d = store.days[today] || emptyDay();
     // 近 DAYS 天汇总
@@ -203,6 +274,7 @@
       }
     });
 
+    integrationLines(pf, dnsRows).forEach(function (x) { L.push(x); });
     if (!recentOk) L.push("⚠️ 最近请求接口不可读，拦截统计为历史累计");
     var t = new Date();
     L.push("🕐 " + ("0" + t.getHours()).slice(-2) + ":" + ("0" + t.getMinutes()).slice(-2) +
@@ -234,8 +306,8 @@
     if (list) collect(store, list);
     saveStore(store);
     if (isCron) { finish([]); return; }
-    return dnsQuality().then(function (rows) {
-      finish(build(store, rows, recentOk));
-    }).catch(function () { finish(build(store, [], recentOk)); });
+    return Promise.all([dnsQuality(), fetchProfile()]).then(function (x) {
+      finish(build(store, x[0], recentOk, x[1]));
+    }).catch(function () { finish(build(store, [], recentOk, null)); });
   }).catch(function (e) { finish(["出错：" + (e && e.message || e)]); });
 })();
