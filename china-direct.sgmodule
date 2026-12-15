@@ -6,14 +6,14 @@
 [Rule]
 # 精选表：银行支付 + 主流应用显式域名（本仓库维护）
 RULE-SET,https://raw.githubusercontent.com/thebestthing/zhl2012/main/china-direct.list,DIRECT
-# blackmatrix7 China 全量集（国内网站/应用/CDN，自动更新）
-RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/China/China.list,DIRECT
+# blackmatrix7 China 全量集（国内网站/应用/CDN，自动更新；集内含少量 IP-CIDR，加 no-resolve 防触发不必要 DNS）
+RULE-SET,https://raw.githubusercontent.com/blackmatrix7/ios_rule_script/master/rule/Surge/China/China.list,DIRECT,no-resolve
 # Loyalsoldier 直连域名集（v2fly domain-list-community cn 数据，每日构建）
 RULE-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/direct.txt,DIRECT
 # Apple 中国大陆可直连域名（Apple Pay/ iCloud 中国区等）
 RULE-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/apple.txt,DIRECT
-# 国内 IP 段（17mon china_ip_list）
-RULE-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/cncidr.txt,DIRECT
-# 局域网 + GEOIP CN 兜底
-RULE-SET,LAN,DIRECT
-GEOIP,CN,DIRECT
+# 国内 IP 段（17mon china_ip_list，纯 IP 集，no-resolve）
+RULE-SET,https://raw.githubusercontent.com/Loyalsoldier/surge-rules/release/ruleset/cncidr.txt,DIRECT,no-resolve
+# 局域网 + GEOIP CN 兜底（IP 类规则统一 no-resolve，置于全部域名规则之后）
+RULE-SET,LAN,DIRECT,no-resolve
+GEOIP,CN,DIRECT,no-resolve
