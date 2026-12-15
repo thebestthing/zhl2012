@@ -1,0 +1,13 @@
+#!name=拦截与 DNS 审计
+#!desc=一个面板整合三项：广告拦截效果统计（今日/近N天拦截数、TOP 拦截域名）、HTTPDNS 拦截审计（实际命中数与域名）、DNS 解析质量（各 DNS DoH 实测延迟、google/baidu 解析地区、不存在域名条数、INTERVAL 面板刷新秒数。
+#!author=小恩老弟
+#!category=面板
+#!arguments=DAYS:"7",DNS:"223.5.5.5,119.29.29.29,1.1.1.1,8.8.8.8",TOP:"5",INTERVAL:"600"
+#!arguments-desc=DAYS: 统计保留天数 1-30；DNS: 待测 DNS 列表逗号分隔（支持 223.5.5.5/119.29.29.29/1.1.1.1/8.8.8.8 等有 DoH 接口的）；TOP: TOP 拦截域名条数；INTERVAL: 面板刷新间隔秒数
+
+[Script]
+拦截与DNS审计采集 = type=cron, cronexp="*/10 * * * *", wake-system=false, timeout=30, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-ad-dns.js?v=1, argument="DAYS={{{DAYS}}}&DNS={{{DNS}}}&TOP={{{TOP}}}"
+拦截与DNS审计 = type=generic, timeout=30, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-ad-dns.js?v=1, argument="DAYS={{{DAYS}}}&DNS={{{DNS}}}&TOP={{{TOP}}}"
+
+[Panel]
+拦截与DNS审计 = script-name=拦截与DNS审计, title="拦截与 DNS 审计", content="加载中…", style=info, update-interval={{{INTERVAL}}}
