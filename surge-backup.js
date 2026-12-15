@@ -1,4 +1,4 @@
-// surge-backup.js v1 — 每天自动把 Surge 配置 + 日志摘要同步到 GitHub 私有仓库
+// surge-backup.js v2 — 每天自动把 Surge 配置 + 日志摘要同步到 GitHub 私有仓库
 // 依据 Surge 官方 HTTP API 文档（manual.nssurge.com/tools/http-api.html）：
 //   GET /v1/profiles/current?sensitive=0|1  当前配置全文（0=敏感字段打码）
 //   GET /v1/modules /v1/rules /v1/policy_groups /v1/scripting  清单与统计
@@ -23,6 +23,10 @@
   var DIR = (args.DIR || "surge").replace(/^\/+|\/+$/g, "");
   var SENSITIVE = /^(1|true|yes)$/i.test(args.SENSITIVE || "");
   var NOTIFY_OK = !/^(0|false|no)$/i.test(args.NOTIFY || "true");
+  var BRANCH = (args.BRANCH || "main").trim() || "main";
+  var LOG_MODE = /^(daily|latest|off)$/i.test(args.LOG || "") ? args.LOG.toLowerCase() : "daily";
+  var ARCHIVE = /^(1|true|yes)$/i.test(args.ARCHIVE || "");
+  var SUMMARY_ON = !/^(0|false|no)$/i.test(args.SUMMARY || "true");
 
   var finished = false;
   function finish(ok, msg) {
@@ -103,7 +107,7 @@
   function ghGet(path) {
     return new Promise(function (resolve) {
       $httpClient.get({
-        url: "https://api.github.com/repos/" + REPO + "/contents/" + path,
+        url: "https://api.github.com/repos/" + REPO + "/contents/" + path + "?ref=" + encodeURIComponent(BRANCH),
         headers: ghHeaders(), timeout: 30
       }, function (err, resp, data) {
         if (err) return resolve({ error: String(err) });
@@ -114,7 +118,7 @@
   }
   function ghPut(path, content, message, sha) {
     return new Promise(function (resolve) {
-      var body = { message: message, content: b64(content) };
+      var body = { message: message, content: b64(content), branch: BRANCH };
       if (sha) body.sha = sha;
       $httpClient.put({
         url: "https://api.github.com/repos/" + REPO + "/contents/" + path,
@@ -249,15 +253,22 @@
     var header = "# Surge 配置备份 " + timeStr + "\n# 来源：GET /v1/profiles/current?sensitive=" +
       (SENSITIVE ? "1（完整版，含节点密码等敏感字段，勿外传）" : "0（敏感字段已打码）") + "\n\n";
     var msg = "surge backup " + dateStr;
-    return upload(DIR + "/profile.conf", header + text, msg)
-      .then(function (a) {
-        return upload(DIR + "/summary.md", buildSummary(results), msg)
-          .then(function (b) { return [a, b]; });
-      })
-      .then(function (ab) {
-        return upload(DIR + "/logs/" + dateStr + ".md", buildLog(results), msg)
-          .then(function (c) { return ab.concat([c]); });
-      });
+    var chain = upload(DIR + "/profile.conf", header + text, msg)
+      .then(function (a) { return [a]; });
+    if (ARCHIVE) chain = chain.then(function (list) {
+      return upload(DIR + "/archive/profile-" + dateStr + ".conf", header + text, msg)
+        .then(function (x) { return list.concat([x]); });
+    });
+    if (SUMMARY_ON) chain = chain.then(function (list) {
+      return upload(DIR + "/summary.md", buildSummary(results), msg)
+        .then(function (x) { return list.concat([x]); });
+    });
+    if (LOG_MODE !== "off") chain = chain.then(function (list) {
+      var lp = LOG_MODE === "latest" ? DIR + "/logs/latest.md" : DIR + "/logs/" + dateStr + ".md";
+      return upload(lp, buildLog(results), msg)
+        .then(function (x) { return list.concat([x]); });
+    });
+    return chain;
   }).then(function (doneList) {
     finish(true, doneList.join("；"));
   }).catch(function (e) {
