@@ -1,0 +1,18 @@
+#!name=歪麦霸王餐优惠扫描
+#!desc=定时扫描附近歪麦霸王餐优惠，有好单推送通知。接口逻辑参考 lyrric/xiaochan（歪麦小程序加密接口，脚本内纯 JS 实现 AES+RSA）。未登录只能看前两页；开 MITM 后打开歪麦小程序/App 浏览一次即可抓到登录 token（只存本机），之后带登录态扫描。参数可编辑：ENABLED 开关、LAT/LNG 经纬度（默认潮州）、CITY 城市、RADIUS 半径公里、MIN_REBATE 最低返利元、INTERVAL 扫描间隔分钟、PAGES 扫描页数（最多3）、NOTIFY 通知。接口未实测、需真机验证；扫描频率克制防 WAF，间隔别调太小。自动化扫描理论上可能触发账号风控，介意勿装。
+#!author=小恩老弟
+#!category=生活
+#!arguments=ENABLED:"true",LAT:"23.6567",LNG:"116.6227",CITY:"潮州市",RADIUS:"5",MIN_REBATE:"10",INTERVAL:"60",PAGES:"2",NOTIFY:"true"
+#!arguments-desc=ENABLED: true=启用定时扫描，false=暂停（抓包照常）；LAT/LNG: 扫描中心纬度/经度（默认潮州）；CITY: 城市名如 潮州市；RADIUS: 半径公里，只推此范围内的单；MIN_REBATE: 最低返利元，低于此不推；INTERVAL: 扫描间隔分钟（cron 每30分钟触发、脚本按此门控，别小于30防WAF）；PAGES: 每次扫描页数1-3（未登录最多2页有效）；NOTIFY: true=有新好单推送，false=静默
+
+[Script]
+歪麦抓包 = type=http-request, pattern=^https?:\/\/[^\/]*\.waimaimingtang\.com\/, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/waimai-bawangcan.js?v=1
+歪麦定时扫描 = type=cron, cronexp="*/30 * * * *", wake-system=true, timeout=60, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/waimai-bawangcan.js?v=1, argument="ENABLED={{{ENABLED}}}&LAT={{{LAT}}}&LNG={{{LNG}}}&CITY={{{CITY}}}&RADIUS={{{RADIUS}}}&MIN_REBATE={{{MIN_REBATE}}}&INTERVAL={{{INTERVAL}}}&PAGES={{{PAGES}}}&NOTIFY={{{NOTIFY}}}"
+歪麦立即扫描 = type=generic, timeout=60, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/waimai-bawangcan.js?v=1, argument="FORCE=true&LAT={{{LAT}}}&LNG={{{LNG}}}&CITY={{{CITY}}}&RADIUS={{{RADIUS}}}&MIN_REBATE={{{MIN_REBATE}}}&PAGES={{{PAGES}}}&NOTIFY={{{NOTIFY}}}"
+歪麦面板 = type=generic, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/waimai-bawangcan.js?v=1, argument="MODE=panel"
+
+[Panel]
+歪麦霸王餐 = script-name=歪麦面板, title="歪麦霸王餐", content="加载中…", style=info, update-interval=3600
+
+[MITM]
+hostname = %APPEND% *.waimaimingtang.com
