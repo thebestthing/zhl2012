@@ -1,0 +1,18 @@
+#!name=晓晓优选每日任务
+#!desc=签到+分享+看视频赚能量兑券。用法：装模块→开 MITM 并信任证书→打开晓晓优选 App 点「我的」完成抓包（token 只存本机不外传）→每天定时自动做任务并通知。参数可编辑：ENABLED 开关、HOUR 执行小时、NOTIFY 通知。接口参考社区脚本，未真机实测；登录失效时重新打开 App「我的」抓包。自动化操作理论上可能触发账号风控，介意勿装。
+#!author=小恩老弟
+#!category=生活
+#!arguments=ENABLED:"true",HOUR:"7",NOTIFY:"true"
+#!arguments-desc=ENABLED: true=启用定时任务，false=暂停（抓包照常）；HOUR: 每天执行整点小时；NOTIFY: true=结果通知，false=静默
+
+[Script]
+晓晓优选抓包 = type=http-request, pattern=^https?:\/\/xxyx-client-api\.xiaoxiaoyouxuan\.com\/my, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/xiaoxiaoyouxuan.js?v=1
+晓晓优选定时 = type=cron, cronexp="16 {{{HOUR}}} * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/xiaoxiaoyouxuan.js?v=1, argument="ENABLED={{{ENABLED}}}&NOTIFY={{{NOTIFY}}}"
+晓晓优选立即运行 = type=generic, timeout=120, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/xiaoxiaoyouxuan.js?v=1, argument="ENABLED={{{ENABLED}}}&NOTIFY={{{NOTIFY}}}"
+晓晓优选面板 = type=generic, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/xiaoxiaoyouxuan.js?v=1, argument="MODE=panel"
+
+[Panel]
+晓晓优选 = script-name=晓晓优选面板, title="晓晓优选", content="加载中…", style=info, update-interval=3600
+
+[MITM]
+hostname = %APPEND% xxyx-client-api.xiaoxiaoyouxuan.com
