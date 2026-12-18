@@ -1,0 +1,18 @@
+#!name=美团外卖红包定时领取
+#!desc=抓包重放模式：MITM 捕获你手动在美团 App 领券时的领券请求（只存本机，token 不外传），每天 10:00/14:00/20:00 自动重放领取并通知结果（成功/已领/登录失效需重新抓包）。用法：装模块→开 MITM 并信任证书→美团 App 手动领一次完成抓包→等定时。参数可编辑：ENABLED 开关、HOURS 领取小时（逗号分隔）、NOTIFY 通知。接口未实测、需真机验证；请求带一次性签名时重放可能失效，重新手动领一次即可。定时重放属自动化操作，理论上可能触发账号风控，介意勿装。
+#!author=小恩老弟
+#!category=生活
+#!arguments=ENABLED:"true",HOURS:"10,14,20",NOTIFY:"true"
+#!arguments-desc=ENABLED: true=启用定时领取，false=暂停（抓包照常）；HOURS: 每天领取的整点小时，逗号分隔如 10,14,20；NOTIFY: true=每次结果都通知，false=静默
+
+[Script]
+美团领券抓包 = type=http-request, pattern=^https?:\/\/[^\/]*\.meituan\.com\/.*(coupon|redpacket|red_packet|hongbao|fuli|voucher|welfare), requires-body=1, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/meituan-coupon.js?v=1
+美团领券定时 = type=cron, cronexp="0 {{{HOURS}}} * * *", wake-system=true, timeout=30, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/meituan-coupon.js?v=1, argument="ENABLED={{{ENABLED}}}&NOTIFY={{{NOTIFY}}}"
+美团领券立即领取 = type=generic, timeout=30, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/meituan-coupon.js?v=1, argument="ENABLED={{{ENABLED}}}&NOTIFY={{{NOTIFY}}}"
+美团领券面板 = type=generic, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/meituan-coupon.js?v=1, argument="MODE=panel"
+
+[Panel]
+美团外卖红包 = script-name=美团领券面板, title="美团外卖红包", content="加载中…", style=info, update-interval=3600
+
+[MITM]
+hostname = %APPEND% *.meituan.com
