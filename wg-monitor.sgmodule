@@ -1,17 +1,17 @@
 #!name=WG回环 + Surge Monitor · Tailscale（整合复刻）
-#!desc=三合一：① WireGuard 双隧道 127.0.0.1 互连把 10.7.0.1 回环到本机服务（点 WG回环 面板刷新自动生成密钥写入配置）；② Surge 状态面板（流量/请求/运行时长）；③ Tailscale 设备面板（在线/重复，可选清理长期离线重复设备）。WG 仍需手动在配置保留 [Proxy] LocalLoop-A/B 两行与 [Rule] 第一条 IP-CIDR,10.7.0.1/32,LocalLoop-A,no-resolve。API_KEY 填 Tailscale token，只存本机；需开启 Surge HTTP API 与 MCP。
+#!desc=三合一：① WireGuard 双隧道 127.0.0.1 互连把 10.7.0.1 回环到本机服务（点 WG回环 面板刷新自动生成密钥写入配置）；② Surge 状态面板（流量/请求/运行时长）；③ Tailscale 设备面板（在线/重复，可选清理长期离线重复设备）。点 WG回环 面板刷新一键补齐全部（隧道密钥+[Proxy] LocalLoop-A/B+[Rule] 第一条+tun 路由，幂等、自动备份、失败回滚），无需手动改配置。API_KEY 填 Tailscale token，只存本机；需开启 Surge HTTP API 与 MCP。
 #!system=ios
 #!requirement=CORE_VERSION>=25
 #!arguments=TARGET:"10.7.0.1",IP_A:"10.7.0.2",PORT_A:"51821",PORT_B:"51822",MTU:"1280",AUTO_FIX:"true",TAILNET:"-",API_KEY:"tskey-api-xxx",MAX_VISIBLE:"5",HIDE_DUP:"true",CLEAN_DUP:"false",DRY_RUN:"true",MIN_OFFLINE_HOURS:"24",SHOW_IP:"true"
 #!arguments-desc=TARGET: WG回环目标IP；IP_A: A端隧道地址；PORT_A/PORT_B: 两端监听端口；MTU: 隧道MTU；AUTO_FIX: 点刷新自动生成写入；TAILNET: tailnet名(-默认)；API_KEY: Tailscale API token；MAX_VISIBLE: 设备显示数；HIDE_DUP: 隐藏重复设备；CLEAN_DUP: 清理长期离线重复(默认关)；DRY_RUN: 清理只预演；MIN_OFFLINE_HOURS: 离线清理门槛小时；SHOW_IP: 显示设备IP
 
 [Panel]
-WG回环 = title="WG回环",content="点右上角刷新：检查状态，缺隧道则生成并写入",style=info,script-name=wg-loopback,update-interval=60
+WG回环 = title="WG回环",content="点右上角刷新：一键补齐隧道/策略/规则",style=info,script-name=wg-loopback,update-interval=60
 SurgeMonitor = title="Surge Monitor",content="正在读取 Surge 状态…",style=info,script-name=surge-monitor-memory,update-interval=60
 TailscalePanel = title="Tailscale WireGuard",content="正在读取设备状态…",style=info,script-name=surge-monitor-tailscale,update-interval=60
 
 [Script]
-wg-loopback = type=generic,timeout=20,argument=target={{{TARGET}}}&ipa={{{IP_A}}}&porta={{{PORT_A}}}&portb={{{PORT_B}}}&mtu={{{MTU}}}&auto={{{AUTO_FIX}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/wg-loopback.js?v=1,script-update-interval=86400
+wg-loopback = type=generic,timeout=30,argument=target={{{TARGET}}}&ipa={{{IP_A}}}&porta={{{PORT_A}}}&portb={{{PORT_B}}}&mtu={{{MTU}}}&auto={{{AUTO_FIX}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/wg-loopback.js?v=2,script-update-interval=86400
 surge-monitor-tailscale = type=generic,timeout=30,argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}&show_ip={{{SHOW_IP}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-monitor.js?v=1,script-update-interval=86400
 surge-monitor-memory = type=generic,timeout=30,argument=panel=memory,script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-monitor.js?v=1,script-update-interval=86400
 surge-monitor-record-start = type=event,event-name=engine-started,timeout=10,argument=record,script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-monitor.js?v=1,script-update-interval=86400

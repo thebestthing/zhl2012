@@ -1,12 +1,12 @@
 #!name=WireGuard Loopback（复刻）
-#!desc=本机两条 WireGuard 隧道 127.0.0.1 互连，把 10.7.0.1 回环到设备自身服务，无需 VPS。装完点面板刷新：检查配置，缺隧道自动生成密钥写入 [WireGuard local-loop-a/b] 并补 tun-included-routes。仍需手动在配置保留：[Proxy] LocalLoop-A = wireguard, section-name=local-loop-a / LocalLoop-B = wireguard, section-name=local-loop-b；[Rule] 第一条 IP-CIDR,10.7.0.1/32,LocalLoop-A,no-resolve（模块不能定义策略）。
+#!desc=本机两条 WireGuard 隧道 127.0.0.1 互连，把 10.7.0.1 回环到设备自身服务，无需 VPS。装完点面板刷新一键补齐全部：生成密钥写入 [WireGuard local-loop-a/b]、[Proxy] 追加 LocalLoop-A/B、[Rule] 第一条加 10.7.0.1/32、补 tun-included-routes（幂等、自动备份原配置、失败回滚）。需 Surge iOS 6.1.0+ 并开启 HTTP API。
 #!system=ios
 #!requirement=CORE_VERSION>=25
 #!arguments=TARGET:"10.7.0.1",IP_A:"10.7.0.2",PORT_A:"51821",PORT_B:"51822",MTU:"1280",AUTO_FIX:"true"
 #!arguments-desc=TARGET: 回环目标 IP（与 Rule/tun 路由一致，改了要同步改配置）；IP_A: A 端隧道内地址；PORT_A/PORT_B: 两端监听端口；MTU: 隧道 MTU；AUTO_FIX: 点刷新时自动生成写入（true/false）
 
 [Panel]
-WG回环 = title="WG回环",content="点右上角刷新：检查状态，缺隧道则生成并写入",style=info,script-name=wg-loopback,update-interval=60
+WG回环 = title="WG回环",content="点右上角刷新：一键补齐隧道/策略/规则",style=info,script-name=wg-loopback,update-interval=60
 
 [Script]
-wg-loopback = type=generic,timeout=20,argument=target={{{TARGET}}}&ipa={{{IP_A}}}&porta={{{PORT_A}}}&portb={{{PORT_B}}}&mtu={{{MTU}}}&auto={{{AUTO_FIX}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/wg-loopback.js?v=1,script-update-interval=86400
+wg-loopback = type=generic,timeout=30,argument=target={{{TARGET}}}&ipa={{{IP_A}}}&porta={{{PORT_A}}}&portb={{{PORT_B}}}&mtu={{{MTU}}}&auto={{{AUTO_FIX}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/wg-loopback.js?v=2,script-update-interval=86400

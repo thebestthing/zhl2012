@@ -1,6 +1,12 @@
-// WG Loopback clean-room replica: check profile, on manual refresh generate
-// a paired X25519 key set and write [WireGuard local-loop-a/b] sections via
-// $httpAPI, plus tun-included-routes. Keys never leave the device.
+// WG Loopback clean-room replica v2 (one-click): on manual refresh, fix
+// everything via the profile-section API (iOS 6.1.0+): generate a paired
+// X25519 key set into [WireGuard local-loop-a/b], append LocalLoop-A/B to
+// [Proxy], prepend the target rule to [Rule], add tun-included-routes to
+// [General]. Idempotent; originals backed up to $persistentStore first;
+// any failed step rolls back the sections already changed. Existing
+// section content is preserved verbatim (read-modify-write, never blind
+// overwrite); masked or #!include content aborts before any write.
+// Keys and profile content never leave the device.
 function arg(k,d){var m=String(typeof $argument!=="undefined"?$argument:"").match(new RegExp(k+"=([^&]*)"));return m?decodeURIComponent(m[1]):d;}
 var TARGET=arg("target","10.7.0.1"), IP_A=arg("ipa","10.7.0.2");
 var PORT_A=arg("porta","51821"), PORT_B=arg("portb","51822"), MTU=arg("mtu","1280");
@@ -29,12 +35,22 @@ function dh(priv,pub){return b64(n2b(x25519(b2n(clamp(ub64(priv))),b2n(ub64(pub)
 function section(t,name){var m=t.match(new RegExp("\\["+name.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"\\][\\s\\S]*?(?=\\n\\[|$)"));return m?m[0]:"";}
 function val(block,key){var m=block.match(new RegExp("^\\s*"+key+"\\s*=\\s*(.+?)\\s*$","m"));return m?m[1]:"";}
 function done(title,content,style,icon,color){$done({title:title,content:content,style:style,icon:icon,"icon-color":color});}
-function post(name,content,cb){$httpAPI("POST","/v1/profiles/section",{name:name,content:content},function(r){cb(r&&r.error?String(r.error):"");});}
+function post(name,content,revision,cb){
+ var body={name:name,content:content};
+ if(revision)body.revision=revision;
+ $httpAPI("POST","/v1/profiles/section",body,function(r){cb(r&&r.error?String(r.error):"",r||{});});
+}
+function getSection(name,cb){
+ $httpAPI("GET","/v1/profiles/section?name="+encodeURIComponent(name),null,function(r){
+  if(!r||r.error||typeof r.content!=="string")return cb(r&&r.error?String(r.error):"无响应",null);
+  cb("",{content:r.content,revision:r.revision||""});
+ });
+}
 function check(p){
  var fails=[],a=section(p,"WireGuard local-loop-a"),b=section(p,"WireGuard local-loop-b");
  var missing=!a||!b, rule=section(p,"Rule"), gen=section(p,"General");
- if(!/LocalLoop-A\s*=\s*wireguard/.test(p)||!/LocalLoop-B\s*=\s*wireguard/.test(p))fails.push("[Proxy] 缺 LocalLoop-A/B（模块不能定义，需手动加）");
- if(rule.indexOf("IP-CIDR,"+TARGET+"/32,LocalLoop-A")<0)fails.push("[Rule] 缺 "+TARGET+" → LocalLoop-A（需手动加到第一条）");
+ if(!/LocalLoop-A\s*=\s*wireguard/.test(p)||!/LocalLoop-B\s*=\s*wireguard/.test(p))fails.push("[Proxy] 缺 LocalLoop-A/B");
+ if(rule.indexOf("IP-CIDR,"+TARGET+"/32,LocalLoop-A")<0)fails.push("[Rule] 缺 "+TARGET+" → LocalLoop-A");
  if(missing)fails.push("缺 WireGuard local-loop-a/b 段");
  else{
   if(!val(a,"private-key")||!val(b,"private-key"))fails.push("私钥为空");
@@ -46,52 +62,117 @@ function check(p){
   if(!/peer-passthrough-ports\s*=\s*1-65535/.test(b))fails.push("b 缺 peer-passthrough-ports = 1-65535");
   if(!/allow-peer-access\s*=\s*true/.test(a)||!/allow-peer-access\s*=\s*true/.test(b))fails.push("缺 allow-peer-access = true");
  }
- var missingTun=gen.indexOf("tun-included-routes")<0||gen.indexOf(TARGET+"/32")<0;
- if(missingTun)fails.push("tun-included-routes 缺 "+TARGET+"/32");
- return{fails:fails,missing:missing,missingTun:missingTun};
+ if(gen.indexOf("tun-included-routes")<0||gen.indexOf(TARGET+"/32")<0)fails.push("tun-included-routes 缺 "+TARGET+"/32");
+ return{fails:fails,missing:missing};
 }
-function patchTun(p,cb){
- var gen=section(p,"General").replace(/^\[General\]\s*\n?/,"").replace(/\s+$/,"");
- var lines=gen?gen.split("\n"):[],found=-1;
+// --- read-modify-write planners: return new content, original lines kept ---
+function planProxy(content){
+ var want={"LocalLoop-A":"LocalLoop-A = wireguard, section-name=local-loop-a",
+           "LocalLoop-B":"LocalLoop-B = wireguard, section-name=local-loop-b"};
+ var seen={},lines=content.trim()?content.replace(/\s+$/,"").split("\n"):[];
+ lines=lines.map(function(l){
+  var m=l.match(/^\s*(LocalLoop-[AB])\s*=/);
+  if(m){seen[m[1]]=1;return want[m[1]];}
+  return l;
+ });
+ ["LocalLoop-A","LocalLoop-B"].forEach(function(k){if(!seen[k])lines.push(want[k]);});
+ return lines.join("\n");
+}
+function planRule(content){
+ var rule="IP-CIDR,"+TARGET+"/32,LocalLoop-A,no-resolve";
+ var lines=content.replace(/\s+$/,"").split("\n").filter(function(l){
+  return l.replace(/\s+/g,"").indexOf("IP-CIDR,"+TARGET+"/32,LocalLoop-A")!==0;
+ });
+ return [rule].concat(lines).join("\n");
+}
+function planGeneral(content){
+ var lines=content.replace(/\s+$/,"").split("\n"),found=-1;
  for(var i=0;i<lines.length;i++)if(/^\s*tun-included-routes\s*=/.test(lines[i])){found=i;break;}
- if(found>=0){if(lines[found].indexOf(TARGET+"/32")>=0)return cb("");lines[found]=lines[found].replace(/\s*$/,"")+", "+TARGET+"/32";}
+ if(found>=0){if(lines[found].indexOf(TARGET+"/32")<0)lines[found]=lines[found].replace(/\s*$/,"")+", "+TARGET+"/32";}
  else lines.push("tun-included-routes = "+TARGET+"/32");
- post("General",lines.join("\n"),cb);
+ return lines.join("\n");
+}
+function guard(name,content){
+ if(/#!include/.test(content))return name+" 含 #!include，脚本不改（防展开订阅），请手动加";
+ if(/<masked>|masked,\s*1234/.test(content))return name+" 内容被脱敏，脚本拒绝回写（防毁凭据）";
+ return "";
+}
+function oneClick(p,st){
+ // Preflight: read the three sections we may touch; abort before any
+ // write if unreadable/guarded, so a partial state is never created
+ // by a blind overwrite.
+ getSection("Proxy",function(e1,proxy){
+  if(e1)return done("WG回环 · 一键失败","读 [Proxy] 失败："+e1+"\n需 Surge iOS 6.1.0+ 且开启 HTTP API", "error","exclamationmark.triangle.fill","#FF3B30");
+  getSection("Rule",function(e2,rule){
+   if(e2)return done("WG回环 · 一键失败","读 [Rule] 失败："+e2,"error","exclamationmark.triangle.fill","#FF3B30");
+   getSection("General",function(e3,gen){
+    if(e3)return done("WG回环 · 一键失败","读 [General] 失败："+e3,"error","exclamationmark.triangle.fill","#FF3B30");
+    var g=guard("[Proxy]",proxy.content)||guard("[Rule]",rule.content)||guard("[General]",gen.content);
+    if(g)return done("WG回环 · 一键中止",g+"\n手动加：\n[Proxy]\nLocalLoop-A = wireguard, section-name=local-loop-a\nLocalLoop-B = wireguard, section-name=local-loop-b\n[Rule] 第一条\nIP-CIDR,"+TARGET+"/32,LocalLoop-A,no-resolve","error","exclamationmark.triangle.fill","#FF3B30");
+    var steps=[]; // order matters: WG sections -> Proxy -> Rule -> General,
+                  // so whole-profile validation never sees a dangling ref
+    if(st.missing){
+     var ka=genKey(),kb=genKey(),pubA=pubOf(ka),pubB=pubOf(kb);
+     if(dh(ka,pubB)!==dh(kb,pubA))return done("WG回环","密钥自检失败","error","exclamationmark.triangle.fill","#FF3B30");
+     steps.push({name:"WireGuard local-loop-a",label:"隧道A",orig:section(p,"WireGuard local-loop-a").replace(/^\[WireGuard local-loop-a\]\s*\n?/,""),
+      content:["private-key = "+ka,"self-ip = "+IP_A,"mtu = "+MTU,"listen-port = "+PORT_A,"allow-peer-access = true",
+       "peer = (public-key = "+pubB+", allowed-ips = "+TARGET+"/32, endpoint = 127.0.0.1:"+PORT_B+", keepalive = 25)"].join("\n")});
+     steps.push({name:"WireGuard local-loop-b",label:"隧道B",orig:section(p,"WireGuard local-loop-b").replace(/^\[WireGuard local-loop-b\]\s*\n?/,""),
+      content:["private-key = "+kb,"self-ip = "+TARGET,"mtu = "+MTU,"listen-port = "+PORT_B,"allow-peer-access = true","peer-passthrough-ports = 1-65535",
+       "peer = (public-key = "+pubA+", allowed-ips = "+IP_A+"/32, endpoint = 127.0.0.1:"+PORT_A+")"].join("\n")});
+    }
+    [["Proxy","策略",proxy,planProxy],["Rule","规则",rule,planRule],["General","tun路由",gen,planGeneral]].forEach(function(t){
+     var planned=t[3](t[2].content);
+     if(planned.replace(/\s+$/,"")!==t[2].content.replace(/\s+$/,""))
+      steps.push({name:t[0],label:t[1],orig:t[2].content,content:planned,revision:t[2].revision});
+    });
+    if(!steps.length)return verify([]);
+    // Backup originals before first write; abort if backup cannot persist.
+    try{
+     var bak={ts:new Date().toISOString(),sections:{}};
+     steps.forEach(function(s){bak.sections[s.name]=s.orig;});
+     if(typeof $persistentStore==="undefined"||!$persistentStore.write(JSON.stringify(bak),"wg-loopback-backup-v2"))
+      return done("WG回环 · 一键中止","备份原配置失败，未做任何修改","error","exclamationmark.triangle.fill","#FF3B30");
+    }catch(e){return done("WG回环 · 一键中止","备份原配置异常："+(e&&e.message||e)+"，未做任何修改","error","exclamationmark.triangle.fill","#FF3B30");}
+    var doneSteps=[];
+    (function next(i){
+     if(i>=steps.length)return verify(doneSteps.map(function(s){return s.label;}));
+     var s=steps[i];
+     post(s.name,s.content,s.revision,function(err){
+      if(!err){doneSteps.push(s);return next(i+1);}
+      // Roll back in reverse (Rule before Proxy before WG) so validation
+      // never sees a rule pointing at a removed policy.
+      var rb=doneSteps.slice().reverse(),rbErr=[];
+      (function back(j){
+       if(j>=rb.length)return done("WG回环 · 一键失败",
+        "写入 ["+s.name+"] 失败："+err+"\n已回滚："+(rb.length?rb.map(function(x){return x.label;}).join("、"):"无")+(rbErr.length?"\n回滚失败："+rbErr.join("；"):"")+"\n原配置备份在 persistentStore: wg-loopback-backup-v2",
+        "error","exclamationmark.triangle.fill","#FF3B30");
+       post(rb[j].name,rb[j].orig,"",function(e){if(e)rbErr.push(rb[j].name+": "+e);back(j+1);});
+      })(0);
+     });
+    })(0);
+   });
+  });
+ });
+}
+function verify(changed){
+ $httpAPI("GET","/v1/profiles/current?sensitive=1",null,function(resp){
+  var p=(resp&&resp.profile)||"";
+  if(!p)return done("WG回环 · 已写入","已补齐："+(changed.join("、")||"无（原本完整）")+"\n复检读配置失败，刷新面板确认","info","key.fill","#0A84FF");
+  var st=check(p);
+  if(!st.fails.length)return done("WG回环 · 一键完成 v2","Loopback OK\nA "+IP_A+" · B "+TARGET+(changed.length?"\n本次补齐："+changed.join("、"):"\n原本完整，无需修改"),"good","checkmark.circle.fill","#34C759");
+  done("WG回环 · "+st.fails.length+" 项异常",st.fails.join("\n")+(changed.length?"\n本次已补齐："+changed.join("、"):""),"error","exclamationmark.triangle.fill","#FF3B30");
+ });
 }
 function run(){
  var manual=false;try{manual=($trigger==="button"||$trigger==="intent");}catch(e){}
  $httpAPI("GET","/v1/profiles/current?sensitive=1",null,function(resp){
   var p=(resp&&resp.profile)||"";
-  if(!p)return done("WG回环","读取配置失败","error","exclamationmark.triangle.fill","#FF3B30");
+  if(!p)return done("WG回环","读取配置失败（需开启 HTTP API）","error","exclamationmark.triangle.fill","#FF3B30");
   var st=check(p);
-  if(st.missing&&manual&&AUTO){
-   var ka=genKey(),kb=genKey(),pubA=pubOf(ka),pubB=pubOf(kb);
-   if(dh(ka,pubB)!==dh(kb,pubA))return done("WG回环","密钥自检失败","error","exclamationmark.triangle.fill","#FF3B30");
-   var secA=["private-key = "+ka,"self-ip = "+IP_A,"mtu = "+MTU,"listen-port = "+PORT_A,"allow-peer-access = true",
-     "peer = (public-key = "+pubB+", allowed-ips = "+TARGET+"/32, endpoint = 127.0.0.1:"+PORT_B+", keepalive = 25)"].join("\n");
-   var secB=["private-key = "+kb,"self-ip = "+TARGET,"mtu = "+MTU,"listen-port = "+PORT_B,"allow-peer-access = true","peer-passthrough-ports = 1-65535",
-     "peer = (public-key = "+pubA+", allowed-ips = "+IP_A+"/32, endpoint = 127.0.0.1:"+PORT_A+")"].join("\n");
-   return post("WireGuard local-loop-a",secA,function(e1){
-    if(e1)return done("WG回环","写入 a 段失败："+e1,"error","exclamationmark.triangle.fill","#FF3B30");
-    post("WireGuard local-loop-b",secB,function(e2){
-     if(e2)return done("WG回环","写入 b 段失败："+e2,"error","exclamationmark.triangle.fill","#FF3B30");
-     patchTun(p,function(){
-      done("WG回环 · 已生成","已写入双隧道\nA "+IP_A+" · B "+TARGET+"\n还需手动确认 [Proxy] 与 [Rule] 两行","good","key.fill","#0A84FF");
-     });
-    });
-   });
-  }
-  if(!st.missing&&st.missingTun&&manual&&AUTO){
-   return patchTun(p,function(e){
-    var rest=st.fails.filter(function(f){return f.indexOf("tun-included")<0;});
-    if(e)rest.push("补 tun 路由失败："+e);
-    if(!rest.length)done("WG回环","Loopback OK\nA "+IP_A+" · B "+TARGET,"good","checkmark.circle.fill","#34C759");
-    else done("WG回环 · "+rest.length+" 项异常",rest.join("\n"),"error","exclamationmark.triangle.fill","#FF3B30");
-   });
-  }
+  if(manual&&AUTO)return oneClick(p,st);
   if(!st.fails.length)return done("WG回环","Loopback OK\nA "+IP_A+" · B "+TARGET,"good","checkmark.circle.fill","#34C759");
-  var extra=(st.missing&&!manual)?"\n点右上角刷新自动生成密钥并写入":"";
-  done("WG回环 · "+st.fails.length+" 项异常",st.fails.join("\n")+extra,"error","exclamationmark.triangle.fill","#FF3B30");
+  done("WG回环 · "+st.fails.length+" 项异常",st.fails.join("\n")+"\n点右上角刷新一键补齐","error","exclamationmark.triangle.fill","#FF3B30");
  });
 }
 try{run();}catch(e){$done({title:"WG回环 · 异常",content:String(e&&e.message||e),style:"error"});}
