@@ -1,0 +1,9 @@
+#!name=本地回环 10.7.0.1（SideStore/altpair 续签）
+#!desc=把发往 10.7.0.1 的连接包含进小火箭隧道并直连回本机，供 SideStore/altpair/LiveContainer 本地回环续签，边挂代理边续签、不用切 WireGuard/LocalDevVPN。装完必须：①设置→其它→开启「包含路由 10.7.0.1/32」（新版小火箭自带，模块代替不了这个开关）；②设置→隧道→「强制路由」「包含所有网络」保持关闭；③回首页重连总开关；④续签时连 Wi-Fi。若你的主配置 [General] 已有 tun-included-routes，请把 10.7.0.1/32 合并进去，避免被本模块覆盖；主配置 tun-excluded-routes 含 10.0.0.0/8 时回环可能被旁路，需移除该段或靠原生开关。
+#!author=thebestthing
+
+[General]
+tun-included-routes = 10.7.0.1/32
+
+[Rule]
+IP-CIDR,10.7.0.1/32,DIRECT,no-resolve
