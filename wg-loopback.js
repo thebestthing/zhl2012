@@ -1,4 +1,4 @@
-// WG Loopback clean-room replica v2 (one-click): on manual refresh, fix
+// WG Loopback clean-room replica v3 (one-click, AltLoad mode): on manual refresh, fix
 // everything via the profile-section API (iOS 6.1.0+): generate a paired
 // X25519 key set into [WireGuard local-loop-a/b], append LocalLoop-A/B to
 // [Proxy], prepend the target rule to [Rule], add tun-included-routes to
@@ -11,6 +11,16 @@ function arg(k,d){var m=String(typeof $argument!=="undefined"?$argument:"").matc
 var TARGET=arg("target","10.7.0.1"), IP_A=arg("ipa","10.7.0.2");
 var PORT_A=arg("porta","51821"), PORT_B=arg("portb","51822"), MTU=arg("mtu","1280");
 var AUTO=arg("auto","true")==="true";
+// AltLoad mode: user pastes AltLoad tunnel keys into module params (stored
+// only on-device). Both filled -> mimic WireGuard-app config in Surge:
+// [WireGuard altload-loop] private-key/self-ip + peer(endpoint 127.0.0.1:51820),
+// policy AltLoop, rule TARGET->AltLoop. Both empty -> original dual tunnel.
+var ALT_PRIV=arg("altpriv","").trim(), ALT_PUB=arg("altpub","").trim();
+var ALT_ADDR=arg("altaddr","10.7.0.10"), ALT_EP=arg("altep","127.0.0.1:51820");
+var ALT=!!(ALT_PRIV&&ALT_PUB), ALT_HALF=!!(ALT_PRIV||ALT_PUB)&&!ALT;
+function validKey(k){try{return /^[A-Za-z0-9+/]{43}=$/.test(k)&&atob(k).length===32;}catch(e){return false;}}
+function altSection(){return ["private-key = "+ALT_PRIV,"self-ip = "+ALT_ADDR,"mtu = "+MTU,
+ "peer = (public-key = "+ALT_PUB+", allowed-ips = "+TARGET+"/32, endpoint = "+ALT_EP+", keepalive = 25)"].join("\n");}
 // --- X25519 (RFC 7748) with BigInt ---
 var P=(1n<<255n)-19n;
 function pow(b,e){var r=1n;b%=P;while(e>0n){if(e&1n)r=r*b%P;b=b*b%P;e>>=1n;}return r;}
@@ -47,6 +57,17 @@ function getSection(name,cb){
  });
 }
 function check(p){
+ if(ALT_HALF)return{fails:["AltLoad 密钥只填了一半：ALT_PRIV 与 ALT_PUB 要么都填、要么都空"],missing:false};
+ if(ALT&&(!validKey(ALT_PRIV)||!validKey(ALT_PUB)))return{fails:["AltLoad 密钥格式不对：应为 44 位 Base64（以 = 结尾），从隧道配置 PrivateKey/PublicKey 原样粘贴"],missing:false};
+ if(ALT){
+  var af=[],alt=section(p,"WireGuard altload-loop"),arule=section(p,"Rule"),agen=section(p,"General");
+  if(!/AltLoop\s*=\s*wireguard/.test(p))af.push("[Proxy] 缺 AltLoop");
+  if(arule.indexOf("IP-CIDR,"+TARGET+"/32,AltLoop")<0)af.push("[Rule] 缺 "+TARGET+" \u2192 AltLoop");
+  if(!alt)af.push("缺 [WireGuard altload-loop] 段");
+  else if(alt.replace(/^\[WireGuard altload-loop\]\s*\n?/,"").replace(/\s+$/,"")!==altSection())af.push("[WireGuard altload-loop] 与参数不一致（点刷新按参数重写）");
+  if(agen.indexOf("tun-included-routes")<0||agen.indexOf(TARGET+"/32")<0)af.push("tun-included-routes 缺 "+TARGET+"/32");
+  return{fails:af,missing:!alt};
+ }
  var fails=[],a=section(p,"WireGuard local-loop-a"),b=section(p,"WireGuard local-loop-b");
  var missing=!a||!b, rule=section(p,"Rule"), gen=section(p,"General");
  if(!/LocalLoop-A\s*=\s*wireguard/.test(p)||!/LocalLoop-B\s*=\s*wireguard/.test(p))fails.push("[Proxy] 缺 LocalLoop-A/B");
@@ -67,21 +88,23 @@ function check(p){
 }
 // --- read-modify-write planners: return new content, original lines kept ---
 function planProxy(content){
- var want={"LocalLoop-A":"LocalLoop-A = wireguard, section-name=local-loop-a",
-           "LocalLoop-B":"LocalLoop-B = wireguard, section-name=local-loop-b"};
+ var want=ALT?{"AltLoop":"AltLoop = wireguard, section-name=altload-loop"}
+  :{"LocalLoop-A":"LocalLoop-A = wireguard, section-name=local-loop-a",
+    "LocalLoop-B":"LocalLoop-B = wireguard, section-name=local-loop-b"};
  var seen={},lines=content.trim()?content.replace(/\s+$/,"").split("\n"):[];
  lines=lines.map(function(l){
-  var m=l.match(/^\s*(LocalLoop-[AB])\s*=/);
-  if(m){seen[m[1]]=1;return want[m[1]];}
+  var m=l.match(/^\s*(LocalLoop-[AB]|AltLoop)\s*=/);
+  if(m&&want[m[1]]){seen[m[1]]=1;return want[m[1]];}
   return l;
  });
- ["LocalLoop-A","LocalLoop-B"].forEach(function(k){if(!seen[k])lines.push(want[k]);});
+ Object.keys(want).forEach(function(k){if(!seen[k])lines.push(want[k]);});
  return lines.join("\n");
 }
 function planRule(content){
- var rule="IP-CIDR,"+TARGET+"/32,LocalLoop-A,no-resolve";
+ var rule="IP-CIDR,"+TARGET+"/32,"+(ALT?"AltLoop":"LocalLoop-A")+",no-resolve";
  var lines=content.replace(/\s+$/,"").split("\n").filter(function(l){
-  return l.replace(/\s+/g,"").indexOf("IP-CIDR,"+TARGET+"/32,LocalLoop-A")!==0;
+  var c=l.replace(/\s+/g,"");
+  return c.indexOf("IP-CIDR,"+TARGET+"/32,LocalLoop-A")!==0&&c.indexOf("IP-CIDR,"+TARGET+"/32,AltLoop")!==0;
  });
  return [rule].concat(lines).join("\n");
 }
@@ -108,10 +131,13 @@ function oneClick(p,st){
    getSection("General",function(e3,gen){
     if(e3)return done("WG回环 · 一键失败","读 [General] 失败："+e3,"error","exclamationmark.triangle.fill","#FF3B30");
     var g=guard("[Proxy]",proxy.content)||guard("[Rule]",rule.content)||guard("[General]",gen.content);
-    if(g)return done("WG回环 · 一键中止",g+"\n手动加：\n[Proxy]\nLocalLoop-A = wireguard, section-name=local-loop-a\nLocalLoop-B = wireguard, section-name=local-loop-b\n[Rule] 第一条\nIP-CIDR,"+TARGET+"/32,LocalLoop-A,no-resolve","error","exclamationmark.triangle.fill","#FF3B30");
+    if(g)return done("WG回环 · 一键中止",g+"\n手动加：\n[Proxy]\n"+(ALT?"AltLoop = wireguard, section-name=altload-loop":"LocalLoop-A = wireguard, section-name=local-loop-a\nLocalLoop-B = wireguard, section-name=local-loop-b")+"\n[Rule] 第一条\nIP-CIDR,"+TARGET+"/32,"+(ALT?"AltLoop":"LocalLoop-A")+",no-resolve","error","exclamationmark.triangle.fill","#FF3B30");
     var steps=[]; // order matters: WG sections -> Proxy -> Rule -> General,
                   // so whole-profile validation never sees a dangling ref
-    if(st.missing){
+    if(ALT){
+     var curAlt=section(p,"WireGuard altload-loop").replace(/^\[WireGuard altload-loop\]\s*\n?/,"").replace(/\s+$/,"");
+     if(curAlt!==altSection())steps.push({name:"WireGuard altload-loop",label:"AltLoad隧道",orig:curAlt,content:altSection()});
+    }else if(st.missing){
      var ka=genKey(),kb=genKey(),pubA=pubOf(ka),pubB=pubOf(kb);
      if(dh(ka,pubB)!==dh(kb,pubA))return done("WG回环","密钥自检失败","error","exclamationmark.triangle.fill","#FF3B30");
      steps.push({name:"WireGuard local-loop-a",label:"隧道A",orig:section(p,"WireGuard local-loop-a").replace(/^\[WireGuard local-loop-a\]\s*\n?/,""),
@@ -131,7 +157,7 @@ function oneClick(p,st){
     try{
      var bak={ts:new Date().toISOString(),sections:{}};
      steps.forEach(function(s){bak.sections[s.name]=s.orig;});
-     if(typeof $persistentStore==="undefined"||!$persistentStore.write(JSON.stringify(bak),"wg-loopback-backup-v2"))
+     if(typeof $persistentStore==="undefined"||!$persistentStore.write(JSON.stringify(bak),"wg-loopback-backup-v3"))
       return done("WG回环 · 一键中止","备份原配置失败，未做任何修改","error","exclamationmark.triangle.fill","#FF3B30");
     }catch(e){return done("WG回环 · 一键中止","备份原配置异常："+(e&&e.message||e)+"，未做任何修改","error","exclamationmark.triangle.fill","#FF3B30");}
     var doneSteps=[];
@@ -145,7 +171,7 @@ function oneClick(p,st){
       var rb=doneSteps.slice().reverse(),rbErr=[];
       (function back(j){
        if(j>=rb.length)return done("WG回环 · 一键失败",
-        "写入 ["+s.name+"] 失败："+err+"\n已回滚："+(rb.length?rb.map(function(x){return x.label;}).join("、"):"无")+(rbErr.length?"\n回滚失败："+rbErr.join("；"):"")+"\n原配置备份在 persistentStore: wg-loopback-backup-v2",
+        "写入 ["+s.name+"] 失败："+err+"\n已回滚："+(rb.length?rb.map(function(x){return x.label;}).join("、"):"无")+(rbErr.length?"\n回滚失败："+rbErr.join("；"):"")+"\n原配置备份在 persistentStore: wg-loopback-backup-v3",
         "error","exclamationmark.triangle.fill","#FF3B30");
        post(rb[j].name,rb[j].orig,"",function(e){if(e)rbErr.push(rb[j].name+": "+e);back(j+1);});
       })(0);
@@ -160,7 +186,7 @@ function verify(changed){
   var p=(resp&&resp.profile)||"";
   if(!p)return done("WG回环 · 已写入","已补齐："+(changed.join("、")||"无（原本完整）")+"\n复检读配置失败，刷新面板确认","info","key.fill","#0A84FF");
   var st=check(p);
-  if(!st.fails.length)return done("WG回环 · 一键完成 v2","Loopback OK\nA "+IP_A+" · B "+TARGET+(changed.length?"\n本次补齐："+changed.join("、"):"\n原本完整，无需修改"),"good","checkmark.circle.fill","#34C759");
+  if(!st.fails.length)return done("WG回环 · 一键完成 v3",(ALT?"AltLoad Loopback OK\n"+ALT_ADDR+" \u2192 "+TARGET+" @ "+ALT_EP:"Loopback OK\nA "+IP_A+" · B "+TARGET)+(changed.length?"\n本次补齐："+changed.join("、"):"\n原本完整，无需修改"),"good","checkmark.circle.fill","#34C759");
   done("WG回环 · "+st.fails.length+" 项异常",st.fails.join("\n")+(changed.length?"\n本次已补齐："+changed.join("、"):""),"error","exclamationmark.triangle.fill","#FF3B30");
  });
 }
@@ -170,8 +196,8 @@ function run(){
   var p=(resp&&resp.profile)||"";
   if(!p)return done("WG回环","读取配置失败（需开启 HTTP API）","error","exclamationmark.triangle.fill","#FF3B30");
   var st=check(p);
-  if(manual&&AUTO)return oneClick(p,st);
-  if(!st.fails.length)return done("WG回环","Loopback OK\nA "+IP_A+" · B "+TARGET,"good","checkmark.circle.fill","#34C759");
+  if(manual&&AUTO&&!ALT_HALF&&!(ALT&&(!validKey(ALT_PRIV)||!validKey(ALT_PUB))))return oneClick(p,st);
+  if(!st.fails.length)return done("WG回环",ALT?"AltLoad Loopback OK\n"+ALT_ADDR+" \u2192 "+TARGET+" @ "+ALT_EP:"Loopback OK\nA "+IP_A+" · B "+TARGET,"good","checkmark.circle.fill","#34C759");
   done("WG回环 · "+st.fails.length+" 项异常",st.fails.join("\n")+"\n点右上角刷新一键补齐","error","exclamationmark.triangle.fill","#FF3B30");
  });
 }
