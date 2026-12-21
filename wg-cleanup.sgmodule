@@ -1,0 +1,12 @@
+#!name=WG回环清理
+#!desc=一键删除 Surge 里的回环配置：[WireGuard altload-loop/local-loop-a/local-loop-b] 整段、[Proxy] AltLoop/LocalLoop-A/B 及策略组引用、[Rule] IP-CIDR,10.7.0.1/32 那条、tun-included-routes 里的 10.7.0.1/32（其他路由保留）。点面板右上角刷新执行，幂等、自动备份（persistentStore: wg-cleanup-backup-v1）、失败回滚。需开启 Surge HTTP API（iOS 6.1.0+）。删完可卸载本模块和 wg-monitor 模块。
+#!system=ios
+#!requirement=CORE_VERSION>=25
+#!arguments=TARGET:"10.7.0.1"
+#!arguments-desc=TARGET: 回环目标IP（默认 10.7.0.1，一般不用改）
+
+[Panel]
+WGCleanup = title="WG回环清理",content="点右上角刷新：一键删除回环配置",style=info,script-name=wg-cleanup,update-interval=3600
+
+[Script]
+wg-cleanup = type=generic,timeout=30,argument=target={{{TARGET}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/wg-cleanup.js?v=1,script-update-interval=86400
