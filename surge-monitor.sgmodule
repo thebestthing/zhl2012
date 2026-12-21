@@ -1,0 +1,14 @@
+#!name=Surge Monitor · Tailscale（复刻）
+#!desc=Surge 状态面板（流量/请求/运行时长）+ Tailscale 设备面板（在线/重复设备， 可选清理长期离线重复设备）。API_KEY 填你的 Tailscale API token（tskey-api- 开头），只存本机参数；需开启 Surge HTTP API 与 MCP。
+#!arguments=TAILNET:"-",API_KEY:"tskey-api-xxx",MAX_VISIBLE:"5",HIDE_DUP:"true",CLEAN_DUP:"false",DRY_RUN:"true",MIN_OFFLINE_HOURS:"24",SHOW_IP:"true"
+#!arguments-desc=TAILNET: tailnet 名（- 为默认）；API_KEY: Tailscale API access token；MAX_VISIBLE: 面板最多显示设备数；HIDE_DUP: 隐藏重复设备；CLEAN_DUP: 清理长期离线重复设备（默认关，开启先 DRY_RUN 预演）；DRY_RUN: 只预演不删；MIN_OFFLINE_HOURS: 离线超过多少小时才清理；SHOW_IP: 显示设备 IP
+
+[Panel]
+SurgeMonitor = title="Surge Monitor",content="正在读取 Surge 状态…",style=info,script-name=surge-monitor-memory,update-interval=60
+TailscalePanel = title="Tailscale WireGuard",content="正在读取设备状态…",style=info,script-name=surge-monitor-tailscale,update-interval=60
+
+[Script]
+surge-monitor-tailscale = type=generic,timeout=30,argument=tailnet={{{TAILNET}}}&apikey={{{API_KEY}}}&max_visible={{{MAX_VISIBLE}}}&hide_dup={{{HIDE_DUP}}}&clean_dup={{{CLEAN_DUP}}}&dry_run={{{DRY_RUN}}}&min_offline_hours={{{MIN_OFFLINE_HOURS}}}&show_ip={{{SHOW_IP}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-monitor.js?v=1,script-update-interval=86400
+surge-monitor-memory = type=generic,timeout=30,argument=panel=memory,script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-monitor.js?v=1,script-update-interval=86400
+surge-monitor-record-start = type=event,event-name=engine-started,timeout=10,argument=record,script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-monitor.js?v=1,script-update-interval=86400
+surge-monitor-record-reload = type=event,event-name=profile-reloaded,timeout=10,argument=record,script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-monitor.js?v=1,script-update-interval=86400
