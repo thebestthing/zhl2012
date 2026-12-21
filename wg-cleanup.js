@@ -2,8 +2,13 @@
 // written by wg-loopback.js via profile-section API (iOS 6.1.0+):
 // [Rule] IP-CIDR,10.7.0.1/32,* line, [Proxy] AltLoop/LocalLoop-A/B,
 // [Proxy Group] tokens referencing them, tun-included-routes 10.7.0.1/32
-// (other routes kept; line removed if it becomes empty), and the
-// [WireGuard altload-loop]/[WireGuard local-loop-a/b] sections (emptied).
+// (other routes kept; line removed if it becomes empty). The section API
+// has no delete and Surge rejects an empty [WireGuard *] section
+// (private-key required, device-verified 2026-12-21), so those sections
+// are overwritten with an inert placeholder: one-time dummy keys,
+// self-ip 10.7.0.99, peer 10.7.0.98/32 @127.0.0.1:51821, no policy
+// referencing it -> never handshakes, no traffic. Marker comment makes
+// re-runs idempotent; delete the empty-looking section manually anytime.
 // Order Rule -> Proxy/Group -> General -> WireGuard so validation never
 // sees a dangling reference. Idempotent; originals backed up to
 // $persistentStore first; any failed step rolls back. Masked or
@@ -30,6 +35,22 @@ function guard(name,content){
  return "";
 }
 function esc(s){return s.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}
+var PLACEHOLDER_MARK="wg-cleanup placeholder";
+function dummyKey(){
+ var b=[],i,s="";
+ for(i=0;i<32;i++)b.push(Math.floor(Math.random()*256));
+ b[0]&=248;b[31]=(b[31]&127)|64; // Curve25519 clamp, like a real WG private key
+ for(i=0;i<32;i++)s+=String.fromCharCode(b[i]);
+ return btoa(s);
+}
+function placeholder(){
+ return "# "+PLACEHOLDER_MARK+" (inert, no policy uses it, safe to delete manually)\n"
+  +"private-key = "+dummyKey()+"\n"
+  +"self-ip = 10.7.0.99\n"
+  +"mtu = 1280\n"
+  +"peer = (public-key = "+dummyKey()+", allowed-ips = 10.7.0.98/32, endpoint = 127.0.0.1:51821)";
+}
+function isPlaceholder(content){return content.indexOf(PLACEHOLDER_MARK)>=0;}
 // --- planners: return new content, unrelated lines kept verbatim ---
 function planRule(content){
  return content.replace(/\s+$/,"").split("\n").filter(function(l){
@@ -65,7 +86,8 @@ function planGeneral(content){
 function present(p){
  var found=[];
  WG_SECTIONS.forEach(function(n){
-  if(new RegExp("\\["+esc(n)+"\\]").test(p))found.push("["+n+"]");
+  var m=p.match(new RegExp("\\["+esc(n)+"\\]([^\\[]*)"));
+  if(m&&!isPlaceholder(m[1]))found.push("["+n+"]");
  });
  POLICIES.forEach(function(n){
   if(new RegExp("^\\s*"+esc(n)+"\\s*=","m").test(p))found.push("[Proxy] "+n);
@@ -102,8 +124,8 @@ function plan(secs){
  });
  WG_SECTIONS.forEach(function(name){
   var sec=secs[name];
-  if(sec&&sec.content.trim())
-   steps.push({name:name,label:"["+name+"]",orig:sec.content,content:"",revision:sec.revision});
+  if(sec&&sec.content.trim()&&!isPlaceholder(sec.content))
+   steps.push({name:name,label:"["+name+"]→占位",orig:sec.content,content:placeholder(),revision:sec.revision});
  });
  if(!steps.length)return done("WG回环清理 · 已干净","配置里没有回环残留，无需删除","good","checkmark.circle.fill","#34C759");
  try{
@@ -133,7 +155,7 @@ function verify(removed){
   var p=(resp&&resp.profile)||"";
   if(!p)return done("WG回环清理 · 已删除","已删："+removed.join("、")+"\n复检读配置失败，刷新面板确认","info","trash.fill","#0A84FF");
   var left=present(p);
-  if(!left.length)return done("WG回环清理 · 完成","已删："+removed.join("、")+"\n回环配置已清干净\n备份在 persistentStore: wg-cleanup-backup-v1","good","checkmark.circle.fill","#34C759");
+  if(!left.length)return done("WG回环清理 · 完成","已删："+removed.join("、")+"\n回环已清干净（WireGuard 段 API 删不掉，已换无害占位、无流量，可手动删段）\n备份在 persistentStore: wg-cleanup-backup-v1","good","checkmark.circle.fill","#34C759");
   done("WG回环清理 · 还有残留","已删："+removed.join("、")+"\n残留："+left.join("、")+"\n再点一次刷新重试","error","exclamationmark.triangle.fill","#FF3B30");
  });
 }

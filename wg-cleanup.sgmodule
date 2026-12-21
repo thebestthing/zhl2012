@@ -9,4 +9,4 @@
 WGCleanup = title="WG回环清理",content="点右上角刷新：一键删除回环配置",style=info,script-name=wg-cleanup,update-interval=3600
 
 [Script]
-wg-cleanup = type=generic,timeout=30,argument=target={{{TARGET}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/wg-cleanup.js?v=1,script-update-interval=86400
+wg-cleanup = type=generic,timeout=30,argument=target={{{TARGET}}},script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/wg-cleanup.js?v=2,script-update-interval=86400
