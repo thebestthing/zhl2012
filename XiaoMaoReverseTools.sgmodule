@@ -1,13 +1,16 @@
-#!name=XiaoMao 逆向分析工具链（4 合 1）
-#!desc=XiaoMao脚本库 · 由 Quantumult X 脚本转换适配，可能存在适配问题
-#!author=XiaoMao
+#!name=XiaoMao 逆向分析工具链（4 合 1 · 参数可编辑）
+#!desc=XiaoMao脚本库 · 由 Quantumult X 转换适配。四个引擎（签名实验台 / 响应字段扫描 / 去广告 / 字段改写）的域名、字段名、盐值、动作等全部提到模块参数，在 Surge 里直接改，不用碰代码。默认 HOSTS=example.com 不处理真实流量；使用时把 HOSTS 与 HOST_PATTERN 同时改成目标域名（HOSTS 填 api.a.com，HOST_PATTERN 填 api\.a\.com，多个用逗号 / 竖线分隔）。仅供自有或已授权 App 接口研究，研究完关闭模块。
+#!author=XiaoMao（原脚本）· 模块参数化：thebestthing
 #!homepage=https://xiaomao-qx.pages.dev
+#!category=逆向
+#!arguments=HOSTS:"example.com", HOST_PATTERN:"example\\.com", NOTIFY:"true", SIGN_SALTS:"", SIGN_KEYS:"", KEYWORDS:"", SAVE_BODY:"false", AD_ACTION:"remove_ads", AD_PATH:".*", AD_LIST_PATH:"data.list", AD_FLAG:"is_ad", AD_FIELD_PATH:"data.ad_duration", AD_VALUE:"0", AD_PATTERN:"splash_ad", AD_REPLACEMENT:"", VIP_PATH:"user|profile|vip|member|entitlement|privilege", VIP_FIELDS:"is_vip,isVip,vip,is_member,isMember,is_pro,isPro,isPay,is_pay", VIP_TIME_FIELDS:"expire_time,expireTime,vip_expire_time,expired_at,deadline,end_time", VIP_TIME_VALUE:"2099-12-31", VIP_LEVEL_FIELDS:"member_type,vip_type,user_type,level,vip_level", VIP_LEVEL_VALUE:"9", VIP_DELETE_FIELDS:"", VIP_WHOLE_JSON:"", DISCOVERY:"false"
+#!arguments-desc=HOSTS: 目标域名，逗号分隔；留空或 example.com = 不生效。HOST_PATTERN: 与 HOSTS 对应的正则，点号写 \.，多域名用 | 分隔（必须和 HOSTS 同时改）， NOTIFY: true 弹通知 / false 只记日志， SIGN_SALTS: 签名盐值字典，留空用内置， SIGN_KEYS: 签名字段候选，留空用内置， KEYWORDS: 响应扫描关键词，留空用内置， SAVE_BODY: true 保存原始响应， AD_ACTION: remove_ads 删广告项 / empty_list 清列表 / set_field 改字段 / regex 正则替换， AD_PATH: 生效路径正则， AD_LIST_PATH: 广告数组路径， AD_FLAG: 广告标记字段， AD_FIELD_PATH: set_field 字段路径， AD_VALUE: set_field 值， AD_PATTERN: regex 匹配式（勿含 & 与逗号）， AD_REPLACEMENT: regex 替换文本， VIP_PATH: 字段改写生效的 URL 正则， VIP_FIELDS: 布尔字段置 true， VIP_TIME_FIELDS: 时间字段， VIP_TIME_VALUE: 时间字段目标值， VIP_LEVEL_FIELDS: 等级字段， VIP_LEVEL_VALUE: 等级值， VIP_DELETE_FIELDS: 要删的字段， VIP_WHOLE_JSON: 不为空则整体替换响应体（勿含 & 与逗号）， DISCOVERY: true 在日志打印命中的 host/path
 
 [Script]
-XiaoMaoReverseTools = type=http-request,pattern=https?:\/\/,script-path=https://raw.githubusercontent.com/xiaomaoJT/QxScript/main/rewrite/script/js/sign_lab.js,requires-body=true,timeout=10,max-size=-1
-XiaoMaoReverseTools_r = type=http-response,pattern=https?:\/\/,script-path=https://raw.githubusercontent.com/xiaomaoJT/QxScript/main/rewrite/script/js/resp_inspector.js,requires-body=true,timeout=10,max-size=-1
-XiaoMaoReverseTools_r = type=http-response,pattern=https?:\/\/,script-path=https://raw.githubusercontent.com/xiaomaoJT/QxScript/main/rewrite/script/js/ad_block.js,requires-body=true,timeout=10,max-size=-1
-XiaoMaoReverseTools_r = type=http-response,pattern=https?:\/\/,script-path=https://raw.githubusercontent.com/xiaomaoJT/QxScript/main/rewrite/script/js/vip_patch.js,requires-body=true,timeout=10,max-size=-1
+XiaoMaoReverseTools_Sign = type=http-request, pattern=^https?:\/\/({{{HOST_PATTERN}}})(:\d+)?\/, requires-body=1, max-size=-1, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/reverse-sign-lab.js?v=2, argument="HOSTS={{{HOSTS}}}&NOTIFY={{{NOTIFY}}}&SALTS={{{SIGN_SALTS}}}&SIGN_KEYS={{{SIGN_KEYS}}}"
+XiaoMaoReverseTools_Insp = type=http-response, pattern=^https?:\/\/({{{HOST_PATTERN}}})(:\d+)?\/, requires-body=1, max-size=-1, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/reverse-resp-inspector.js?v=2, argument="HOSTS={{{HOSTS}}}&NOTIFY={{{NOTIFY}}}&KEYWORDS={{{KEYWORDS}}}&SAVE_BODY={{{SAVE_BODY}}}"
+XiaoMaoReverseTools_Ad = type=http-response, pattern=^https?:\/\/({{{HOST_PATTERN}}})(:\d+)?\/, requires-body=1, max-size=-1, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/reverse-ad-block.js?v=2, argument="HOSTS={{{HOSTS}}}&NOTIFY={{{NOTIFY}}}&AD_ACTION={{{AD_ACTION}}}&AD_PATH={{{AD_PATH}}}&AD_LIST_PATH={{{AD_LIST_PATH}}}&AD_FLAG={{{AD_FLAG}}}&AD_FIELD_PATH={{{AD_FIELD_PATH}}}&AD_VALUE={{{AD_VALUE}}}&AD_PATTERN={{{AD_PATTERN}}}&AD_REPLACEMENT={{{AD_REPLACEMENT}}}"
+XiaoMaoReverseTools_Vip = type=http-response, pattern=^https?:\/\/({{{HOST_PATTERN}}})(:\d+)?\/, requires-body=1, max-size=-1, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/xiaomao-vip-patch.js?v=2, argument="HOSTS={{{HOSTS}}}&NOTIFY={{{NOTIFY}}}&VIP_PATH={{{VIP_PATH}}}&VIP_FIELDS={{{VIP_FIELDS}}}&VIP_TIME_FIELDS={{{VIP_TIME_FIELDS}}}&VIP_TIME_VALUE={{{VIP_TIME_VALUE}}}&VIP_LEVEL_FIELDS={{{VIP_LEVEL_FIELDS}}}&VIP_LEVEL_VALUE={{{VIP_LEVEL_VALUE}}}&VIP_DELETE_FIELDS={{{VIP_DELETE_FIELDS}}}&VIP_WHOLE_JSON={{{VIP_WHOLE_JSON}}}&DISCOVERY={{{DISCOVERY}}}"
 
 [MITM]
-hostname = %INSERT% *
+hostname = %APPEND% {{{HOSTS}}}
