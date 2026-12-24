@@ -1,0 +1,14 @@
+#!name=逆向分析工具箱（修复版）
+#!desc=基于 XiaoMao QxScript 逆向工具链适配修复：签名算法实验台（穷举 MD5/SHA1/SHA256/HMAC×排序×拼接×盐值）+ 响应字段扫描器（标出会员/权限字段路径）+ 通用去广告引擎（删广告项/清空列表/改字段/正则替换）。修复原版三 bug：三脚本同名覆盖、sign_lab 不调 $done 卡请求 10 秒、ad_block 正则替换结果被丢弃。默认只锁 example.com 不处理真实流量：使用时把 HOSTS 与 HOST_PATTERN 同时改成目标域名（HOSTS 填 api.example.com，HOST_PATTERN 填 api\.example\.com，多个域名 HOSTS 逗号分隔、HOST_PATTERN 用 | 分隔），MITM 只解密目标域名。仅供自有/授权 App 接口研究，研究完关闭模块。需要开启 MITM 并信任 Surge 证书。不含会员伪造功能。
+#!author=小恩老弟（基于 XiaoMao QxScript 适配修复）
+#!category=逆向
+#!arguments=HOSTS:"example.com",HOST_PATTERN:"example\\.com",NOTIFY:"true",SALTS:"secret,key,salt,appkey,123456",SIGN_KEYS:"sign,sig,signature,token,mac,hash",KEYWORDS:"vip,member,expire,privilege,pay,subscribe,trial,level,auth,permission",SAVE_BODY:"false",AD_ACTION:"remove_ads",AD_PATH:".*",AD_LIST_PATH:"data.list",AD_FLAG:"is_ad",AD_FIELD_PATH:"data.ad_duration",AD_VALUE:"0",AD_PATTERN:"splash_ad",AD_REPLACEMENT:""
+#!arguments-desc=HOSTS: 目标域名逗号分隔（MITM 只解密这些，默认 example.com 不生效）；HOST_PATTERN: 与 HOSTS 对应的正则（点号写 \.，多域名用 | 分隔）；NOTIFY: true 弹通知 false 静默只记日志；SALTS: 签名盐值字典逗号分隔；SIGN_KEYS: 签名字段名候选逗号分隔；KEYWORDS: 响应扫描关键词逗号分隔；SAVE_BODY: true 保存原始响应到本地存储；AD_ACTION: remove_ads 删广告项/empty_list 清空列表/set_field 改字段/regex 正则替换；AD_PATH: 去广告路径正则；AD_LIST_PATH: 广告数组 JSON 路径；AD_FLAG: 广告标记字段；AD_FIELD_PATH: set_field 的字段路径；AD_VALUE: set_field 的值；AD_PATTERN: regex 的匹配正则（勿含 & 与逗号）；AD_REPLACEMENT: regex 的替换文本
+
+[Script]
+reverse-sign-lab = type=http-request, pattern=^https?:\/\/({{{HOST_PATTERN}}})(:\d+)?\/, requires-body=1, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/reverse-sign-lab.js?v=1, argument="HOSTS={{{HOSTS}}}&NOTIFY={{{NOTIFY}}}&SALTS={{{SALTS}}}&SIGN_KEYS={{{SIGN_KEYS}}}"
+reverse-resp-inspector = type=http-response, pattern=^https?:\/\/({{{HOST_PATTERN}}})(:\d+)?\/, requires-body=1, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/reverse-resp-inspector.js?v=1, argument="HOSTS={{{HOSTS}}}&NOTIFY={{{NOTIFY}}}&KEYWORDS={{{KEYWORDS}}}&SAVE_BODY={{{SAVE_BODY}}}"
+reverse-ad-block = type=http-response, pattern=^https?:\/\/({{{HOST_PATTERN}}})(:\d+)?\/, requires-body=1, max-size=1048576, timeout=10, script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/reverse-ad-block.js?v=1, argument="HOSTS={{{HOSTS}}}&NOTIFY={{{NOTIFY}}}&AD_ACTION={{{AD_ACTION}}}&AD_PATH={{{AD_PATH}}}&AD_LIST_PATH={{{AD_LIST_PATH}}}&AD_FLAG={{{AD_FLAG}}}&AD_FIELD_PATH={{{AD_FIELD_PATH}}}&AD_VALUE={{{AD_VALUE}}}&AD_PATTERN={{{AD_PATTERN}}}&AD_REPLACEMENT={{{AD_REPLACEMENT}}}"
+
+[MITM]
+hostname = %APPEND% {{{HOSTS}}}
