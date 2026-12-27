@@ -1,14 +1,17 @@
 #!name=机场订阅解析（VLESS 等 · 无 MITM）
-#!desc=把不适配 Surge 的机场订阅解析成 Surge 节点：面板点刷新（或每 6 小时 cron）直接抓订阅，解析 vless/ss/trojan/vmess/hy2/tuic（Base64/明文 URI 列表、Clash YAML、sing-box JSON），写入主配置 [Proxy] 的 vless-sub 标记块 + 一个专用策略组，之后在策略组里选节点即可。不用开 MITM、不解密任何流量；无变化不重写，写前自动备份、失败回滚。需 Surge iOS 6.1+（VLESS 引擎 6.0+、写配置段 API 6.1+）且开启 HTTP API；主配置不能是托管/企业配置，[Proxy] 段不能是 URL include。SUB_URL 只填在手机模块参数里、只存本机；节点凭据会以明文进入主配置 [Proxy] 段（与手动加节点相同），配置备份同步会带上。GROUP 策略组名专用：同名旧组会被替换。mKCP、shadow-tls 插件等不支持的节点会跳过并计数。
+#!desc=把不适配 Surge 的机场订阅解析成 Surge 节点（v3 policy-path 架构）：脚本在本地把订阅转换成 Surge 节点列表，经假域名 http://vless-sub.local 以 policy-path 喂给一个专用策略组，Surge 按更新间隔自动拉取。不用开 MITM（假域名走明文 HTTP 拦截，[Host] 已映射 127.0.0.1 防外泄）、不解密任何流量；单个坏节点只会被跳过，不再整批写入失败。用法：填 SUB_URL 后点首页「机场订阅」面板右上角刷新，脚本写入策略组一行并自测转换，之后在组里选节点即可。需 Surge iOS 6.1+（VLESS 引擎 6.0+、写配置段 API 6.1+）且开启 HTTP API、脚本与重写开关；主配置不能是托管/企业配置。SUB_URL 只填在手机模块参数里、只存本机；节点凭据只在本机转换结果里，不进主配置。GROUP 策略组名专用：同名旧组会被替换。mKCP、shadow-tls 插件等不支持的节点会跳过并计数。
 #!author=小恩老弟
 #!category=订阅
 #!system=ios
-#!arguments=GROUP:"机场订阅",GROUP_TYPE:"select",PREFIX:"",INCLUDE:"",EXCLUDE:"距离.*重置|下次重置|重置剩余|剩余流量|流量剩余|已用流量|套餐到期|到期时间|过期时间|官网|客服",FETCH_POLICY:"DIRECT",UA:"v2rayN/6.45",AUTO_UPDATE:"true",MAX_NODES:"200",UDP_RELAY:"true",SUB_URL:""
-#!arguments-desc=GROUP: 策略组名（专用，同名旧组会被替换）；GROUP_TYPE: select 手选/url-test 自动测速/fallback 故障转移/load-balance 负载均衡；PREFIX: 节点名前缀（可空）；INCLUDE: 只保留名称匹配此正则的节点（可空，勿含 & 与逗号）；EXCLUDE: 排除名称匹配此正则的节点（过滤流量/到期信息节点，可清空，勿含 & 与逗号）；FETCH_POLICY: 抓订阅走的策略（DIRECT 直连，机场域名直连不通改现有可用策略名，留空走规则）；UA: 抓订阅的 User-Agent（默认 v2rayN 拿通用订阅）；AUTO_UPDATE: true 每 6 小时自动更新 false 只手动点面板刷新；MAX_NODES: 最多写入节点数；UDP_RELAY: true 给 ss/trojan/vmess 开 udp-relay；SUB_URL: 机场订阅链接（必填，只存手机本地，含 token 不要外发）
+#!arguments=GROUP:"机场订阅",GROUP_TYPE:"select",PREFIX:"",INCLUDE:"",EXCLUDE:"距离.*重置|下次重置|重置剩余|剩余流量|流量剩余|已用流量|套餐到期|到期时间|过期时间|官网|客服",FETCH_POLICY:"DIRECT",UA:"v2rayN/6.45",UPDATE_INTERVAL:"21600",MAX_NODES:"200",UDP_RELAY:"true",SUB_URL:""
+#!arguments-desc=GROUP: 策略组名（专用，同名旧组会被替换）；GROUP_TYPE: select 手选/url-test 自动测速/fallback 故障转移/load-balance 负载均衡；PREFIX: 节点名前缀（可空，建议加防与现有节点重名被跳过）；INCLUDE: 只保留名称匹配此正则的节点（可空，勿含 & 与逗号）；EXCLUDE: 排除名称匹配此正则的节点（过滤流量/到期信息节点，可清空，勿含 & 与逗号）；FETCH_POLICY: 抓订阅走的策略（DIRECT 直连，机场域名直连不通改现有可用策略名，留空走规则）；UA: 抓订阅的 User-Agent（默认 v2rayN 拿通用订阅）；UPDATE_INTERVAL: 节点自动更新间隔秒数（默认 21600=6 小时，改后点面板刷新生效）；MAX_NODES: 最多输出节点数；UDP_RELAY: true 给 ss/trojan/vmess 开 udp-relay；SUB_URL: 机场订阅链接（必填，只存手机本地，含 token 不要外发）
 
 [Panel]
 VlessSub = title="机场订阅",content="填好 SUB_URL 后点右上角刷新",style=info,script-name=vless-sub-panel,update-interval=3600
 
+[Host]
+vless-sub.local = 127.0.0.1
+
 [Script]
-vless-sub-panel = type=generic,timeout=60,argument="mode=panel&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&auto={{{AUTO_UPDATE}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=2,script-update-interval=86400
-vless-sub-cron = type=cron,cronexp="0 */6 * * *",timeout=60,argument="mode=cron&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&auto={{{AUTO_UPDATE}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=2,script-update-interval=86400
+vless-sub-serve = type=http-request,pattern=^http://vless-sub\.local/,timeout=60,argument="mode=serve&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&interval={{{UPDATE_INTERVAL}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=3,script-update-interval=86400
+vless-sub-panel = type=generic,timeout=90,argument="mode=panel&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&interval={{{UPDATE_INTERVAL}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=3,script-update-interval=86400

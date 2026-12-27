@@ -1,12 +1,10 @@
-// vless-sub v2: no-MITM subscription importer for Surge (iOS 6.1+).
-// Panel/cron script fetches the subscription with $httpClient (plain outbound
-// request, nothing is decrypted), parses vless/ss/trojan/vmess/hy2/tuic URIs
-// (Base64 or plain list, Clash YAML, sing-box JSON), and writes the nodes
-// into a marked block in [Proxy] plus one dedicated [Proxy Group] line via
-// POST /v1/profiles/section. Read-modify-write with revision checks,
-// originals backed up to $persistentStore, unchanged content is not
-// rewritten, failures roll back. Subscription URL and node credentials
-// never leave the device except the fetch itself; nothing is logged.
+// vless-sub v3: no-MITM subscription converter for Surge (iOS 6.1+).
+// Parses vless/ss/trojan/vmess/hy2/tuic URIs (Base64 or plain list, Clash
+// YAML, sing-box JSON) and serves them as a Surge policy list from a fake
+// plain-HTTP host intercepted by an http-request script; the profile only
+// gets one policy-path group line. See the v3 architecture note below.
+// Subscription URL and node credentials never leave the device except the
+// fetch itself; nothing is logged.
 "use strict";
 
 // ---------- arguments (url last: it may contain & and =) ----------
@@ -27,7 +25,7 @@ var INCLUDE = arg("include", "");
 var EXCLUDE = arg("exclude", "");
 var FETCH_POLICY = arg("policy", "DIRECT").trim();
 var UA = arg("ua", "v2rayN/6.45");
-var AUTO = arg("auto", "true") === "true";
+var UPDATE_INTERVAL = parseInt(arg("interval", "21600"), 10) || 21600;
 var MAX_NODES = parseInt(arg("max", "200"), 10) || 200;
 var UDP = arg("udp", "true") === "true";
 var SUB_URL = arg("url", "").trim();
@@ -35,7 +33,6 @@ var SUB_URL = arg("url", "").trim();
 var BEGIN = "# >>> vless-sub begin (auto, do not edit)";
 var END = "# <<< vless-sub end";
 var STATE_KEY = "vless-sub-state-v1";
-var BACKUP_KEY = "vless-sub-backup-v1";
 
 // ---------- small helpers ----------
 function trim(s) { return String(s == null ? "" : s).replace(/^\s+|\s+$/g, ""); }
@@ -607,29 +604,32 @@ function filterNodes(nodes) {
   return { nodes: kept, filtered: filtered };
 }
 
-// ---------- profile planning ----------
-function existingNames(proxyContent, groupContent) {
-  var names = {};
-  function scan(content, skipBlock, skipGroup) {
-    var inBlock = false;
-    String(content || "").split("\n").forEach(function (line) {
-      if (line.indexOf(BEGIN) >= 0) { inBlock = true; return; }
-      if (line.indexOf(END) >= 0) { inBlock = false; return; }
-      if (skipBlock && inBlock) return;
-      var m = line.match(/^\s*([^#=]+?)\s*=/);
-      if (m) {
-        var name = trim(m[1]);
-        if (skipGroup && name === GROUP) return;
-        names[name] = 1;
-      }
-    });
-  }
-  scan(proxyContent, true, false);
-  scan(groupContent, false, true);
-  ["DIRECT", "REJECT", "REJECT-DROP", "REJECT-TINYGIF", GROUP].forEach(function (n) { names[n] = 1; });
-  return names;
-}
-function buildLines(nodes, taken) {
+// ---------- policy-path architecture (v3) ----------
+// v1/v2 wrote every node line into [Proxy] via POST /v1/profiles/section:
+// Surge validates the whole section, so ONE field it dislikes (real device
+// 2026-12-27: client-fingerprint=safari) rejects the entire write and no
+// node lands at all. v3 never writes node lines into the profile:
+//   * this script also runs as an http-request script for the fake plain-
+//     HTTP host vless-sub.local (no MITM: HTTPS needs decryption, plain
+//     HTTP does not; [Host] maps the name to 127.0.0.1 so a missed script
+//     fails closed instead of leaking to a public domain),
+//   * it fetches + converts the subscription on demand and answers with a
+//     Surge policy list,
+//   * the profile only ever gets ONE known-valid [Proxy Group] line:
+//       GROUP = select, policy-path=http://vless-sub.local/nodes.txt, ...
+//   * Surge's policy-path loader skips invalid lines individually
+//     (official manual: "Invalid lines are logged and skipped"), so a bad
+//     node can no longer take down the whole subscription,
+//   * Surge itself re-fetches policy-path every update-interval; no cron,
+//     no repeated profile rewrites, no rollback dance.
+var SERVE_HOST = "vless-sub.local";
+var SERVE_URL = "http://" + SERVE_HOST + "/nodes.txt";
+var CACHE_KEY = "vless-sub-cache-v3";
+var CACHE_TTL_MS = 10 * 60 * 1000;
+
+function buildLines(nodes) {
+  var taken = { DIRECT: 1, REJECT: 1, "REJECT-DROP": 1, "REJECT-TINYGIF": 1 };
+  taken[GROUP] = 1;
   var lines = [], names = [];
   nodes.forEach(function (n, idx) {
     var base = cleanName(PREFIX + (n.name || ""), "node-" + (idx + 1));
@@ -641,52 +641,36 @@ function buildLines(nodes, taken) {
   });
   return { lines: lines, names: names };
 }
-function planProxy(content, nodeLines) {
-  content = String(content || "");
-  var block = [BEGIN].concat(nodeLines).concat([END]).join("\n");
-  var bi = content.indexOf(BEGIN), ei = content.indexOf(END);
-  if ((bi < 0) !== (ei < 0) || (bi >= 0 && ei < bi)) return null; // corrupt markers
-  if (bi >= 0) {
-    var before = content.slice(0, bi).replace(/\s+$/, "");
-    var after = content.slice(ei + END.length).replace(/^\s+/, "");
-    return [before, block, after].filter(function (s) { return s !== ""; }).join("\n");
-  }
-  var base = content.replace(/\s+$/, "");
-  return base ? base + "\n" + block : block;
-}
-function planGroup(content, names) {
+function groupLine() {
   var type = /^(select|url-test|fallback|load-balance)$/.test(GROUP_TYPE) ? GROUP_TYPE : "select";
-  var line = GROUP + " = " + type + ", " + names.join(", ");
+  var line = GROUP + " = " + type + ", policy-path=" + SERVE_URL +
+             ", update-interval=" + UPDATE_INTERVAL;
   if (type !== "select") line += ", url=http://www.gstatic.com/generate_204, interval=600";
   if (type === "url-test") line += ", tolerance=50";
+  return line;
+}
+function planGroup(content) {
   var lines = String(content || "").split("\n").filter(function (l) {
     var m = l.match(/^\s*([^#=]+?)\s*=/);
     return !(m && trim(m[1]) === GROUP);
   });
   while (lines.length && trim(lines[lines.length - 1]) === "") lines.pop();
-  lines.push(line);
+  lines.push(groupLine());
   return lines.join("\n");
 }
-function unionProxy(oldContent, newContent) {
-  // old marked block + new lines merged, so group references stay valid
-  // in either direction during the transition.
-  function blockLines(c) {
-    var bi = c.indexOf(BEGIN), ei = c.indexOf(END);
-    if (bi < 0 || ei < 0) return [];
-    return c.slice(bi + BEGIN.length, ei).split("\n").map(trim).filter(function (s) { return s; });
-  }
-  var seen = {}, merged = [];
-  blockLines(newContent).concat(blockLines(oldContent)).forEach(function (l) {
-    var m = l.match(/^\s*([^=]+?)\s*=/);
-    var name = m ? trim(m[1]) : l;
-    if (seen[name]) return;
-    seen[name] = 1;
-    merged.push(l);
-  });
-  return planProxy(newContent, merged);
+// Remove the v1/v2 marked node block from [Proxy] during migration.
+function stripOldBlock(content) {
+  content = String(content || "");
+  var bi = content.indexOf(BEGIN), ei = content.indexOf(END);
+  if (bi < 0 && ei < 0) return { content: content, removed: false };
+  if (bi < 0 || ei < 0 || ei < bi) return null; // corrupt markers
+  var before = content.slice(0, bi).replace(/\s+$/, "");
+  var after = content.slice(ei + END.length).replace(/^\s+/, "");
+  return { content: [before, after].filter(function (s) { return s !== ""; }).join("\n"),
+           removed: true };
 }
 function guard(name, content) {
-  if (/#!include/.test(content)) return name + " 含 #!include，脚本不改（防展开），请把节点段改为本地段";
+  if (/#!include/.test(content)) return name + " 含 #!include，脚本不改（防展开）";
   if (/<masked>|masked,\s*1234/.test(content)) return name + " 内容被脱敏，脚本拒绝回写（防毁凭据）";
   return "";
 }
@@ -719,18 +703,16 @@ function stateText(st, extra) {
   }
   return lines.join("\n");
 }
-function loadState() {
+function loadJSON(key) {
   try {
-    var raw = $persistentStore.read(STATE_KEY);
+    var raw = $persistentStore.read(key);
     return raw ? JSON.parse(raw) : null;
   } catch (e) { return null; }
 }
-function fail(msg) {
-  if (MODE === "cron") {
-    try { $notification.post("机场订阅更新失败", "", msg); } catch (e) {}
-    $done({});
-  } else donePanel("机场订阅 · 失败", msg, "error");
+function saveJSON(key, obj) {
+  try { return !!$persistentStore.write(JSON.stringify(obj), key); } catch (e) { return false; }
 }
+function fail(msg) { donePanel("机场订阅 · 失败", msg, "error"); }
 function getSection(name, cb) {
   $httpAPI("GET", "/v1/profiles/section?name=" + encodeURIComponent(name), null, function (r) {
     if (!r || r.error || typeof r.content !== "string")
@@ -739,7 +721,6 @@ function getSection(name, cb) {
   });
 }
 function postSection(name, content, cb) {
-  // re-read right before writing for a fresh revision (anti-overwrite)
   getSection(name, function (err, cur) {
     if (err) return cb(err);
     if (cur.content.replace(/\s+$/, "") === content.replace(/\s+$/, "")) return cb("");
@@ -750,85 +731,20 @@ function postSection(name, content, cb) {
     });
   });
 }
-function transition(fromProxy, fromGroup, toProxy, toGroup, cb) {
-  // union -> group -> final proxy: references valid at every step.
-  // cb(err, stage): stage 1 failure means nothing was written yet
-  // (Surge validates before loading), so no rollback is needed --
-  // attempting one would re-submit the same rejected lines.
-  var union = unionProxy(fromProxy, toProxy);
-  postSection("Proxy", union, function (e1) {
-    if (e1) return cb("写 [Proxy] 失败：" + e1, 1);
-    postSection("Proxy Group", toGroup, function (e2) {
-      if (e2) return cb("写 [Proxy Group] 失败：" + e2, 2);
-      postSection("Proxy", toProxy, function (e3) {
-        cb(e3 ? "写 [Proxy] 失败：" + e3 : "", 3);
-      });
-    });
-  });
-}
-function applyNodes(parsed, traffic) {
-  var filtered;
-  try { filtered = filterNodes(parsed.nodes); }
-  catch (e) { return fail("过滤正则无效：" + (e && e.message || e)); }
-  if (!filtered.nodes.length)
-    return fail("解析到 " + parsed.total + " 条，过滤后 0 个可用节点，未改配置");
-  getSection("Proxy", function (e1, proxy) {
-    if (e1) return fail("读 [Proxy] 失败：" + e1);
-    getSection("Proxy Group", function (e2, group) {
-      if (e2) return fail("读 [Proxy Group] 失败：" + e2);
-      var g = guard("[Proxy]", proxy.content) || guard("[Proxy Group]", group.content);
-      if (g) return fail(g);
-      var built = buildLines(filtered.nodes, existingNames(proxy.content, group.content));
-      var newProxy = planProxy(proxy.content, built.lines);
-      if (newProxy === null) return fail("[Proxy] 里 vless-sub 标记块损坏（begin/end 不成对），手动删掉标记行后重试");
-      var newGroup = planGroup(group.content, built.names);
-      var st = { ts: Date.now(), total: parsed.total, ok: built.names.length,
-                 skipped: parsed.skipped, filtered: filtered.filtered,
-                 group: GROUP, traffic: traffic || "" };
-      function saveState() { try { $persistentStore.write(JSON.stringify(st), STATE_KEY); } catch (e) {} }
-      var unchanged = newProxy.replace(/\s+$/, "") === proxy.content.replace(/\s+$/, "") &&
-                      newGroup.replace(/\s+$/, "") === group.content.replace(/\s+$/, "");
-      if (unchanged) {
-        saveState();
-        if (MODE === "cron") return $done({});
-        return donePanel("机场订阅 · 无变化", stateText(st, "订阅内容没变，未重写配置"), "good");
-      }
-      try {
-        var bak = { ts: new Date().toISOString(), proxy: proxy.content, group: group.content };
-        if (!$persistentStore.write(JSON.stringify(bak), BACKUP_KEY))
-          return fail("备份原配置失败，未做任何修改");
-      } catch (e) { return fail("备份原配置异常，未做任何修改"); }
-      transition(proxy.content, group.content, newProxy, newGroup, function (err, stage) {
-        if (!err) {
-          saveState();
-          if (MODE === "cron") {
-            try { $notification.post("机场订阅已更新", "", "节点 " + st.ok + " 个，组「" + GROUP + "」"); } catch (e) {}
-            return $done({});
-          }
-          return donePanel("机场订阅 · 已更新", stateText(st), "good");
-        }
-        if (stage === 1) return fail(err + "\n未改配置（写入被 Surge 校验拒绝，原配置完好）");
-        // roll back to originals with the same union trick
-        transition(newProxy, newGroup, proxy.content, group.content, function (rbErr) {
-          fail(err + (rbErr ? "\n回滚失败：" + rbErr + "，原配置备份在 persistentStore: " + BACKUP_KEY : "\n已回滚到原配置"));
-        });
-      });
-    });
-  });
-}
-function fetchAndApply() {
+
+// Fetch + convert the subscription. cb(err, {body, info, st})
+function convert(cb) {
   if (!/^https?:\/\//i.test(SUB_URL))
-    return fail("先在模块参数 SUB_URL 填机场订阅链接（只存手机本地），再点面板刷新");
+    return cb("先在模块参数 SUB_URL 填机场订阅链接（只存手机本地），再点面板刷新");
   var opts = { url: SUB_URL, timeout: 25, headers: { "User-Agent": UA, "Accept": "*/*" } };
   if (FETCH_POLICY) opts.policy = FETCH_POLICY;
   $httpClient.get(opts, function (error, response, data) {
-    if (error) return fail("抓订阅失败：" + error + (FETCH_POLICY ? "\n当前抓取策略 " + FETCH_POLICY + "，直连不通可把 FETCH_POLICY 改成现有可用策略名或留空走规则" : ""));
+    if (error) return cb("抓订阅失败：" + error + (FETCH_POLICY ? "\n当前抓取策略 " + FETCH_POLICY + "，直连不通可把 FETCH_POLICY 改成现有可用策略名或留空走规则" : ""));
     var status = response && (response.status || response.statusCode);
-    if (status && (status < 200 || status >= 300)) return fail("抓订阅失败：HTTP " + status);
-    var traffic = "";
+    if (status && (status < 200 || status >= 300)) return cb("抓订阅失败：HTTP " + status);
+    var traffic = "", info = "";
     try {
       var headers = (response && response.headers) || {};
-      var info = "";
       Object.keys(headers).forEach(function (k) {
         if (k.toLowerCase() === "subscription-userinfo") info = headers[k];
       });
@@ -846,36 +762,105 @@ function fetchAndApply() {
         }
       }
     } catch (e) {}
-    var parsed;
-    try { parsed = parseSubscription(data || ""); }
-    catch (e) { return fail("解析订阅异常：" + (e && e.message || e)); }
-    if (!parsed.total) return fail("订阅里没解析到节点（可能是专属 App 登录/加密订阅，或链接不对）");
-    applyNodes(parsed, traffic);
+    var parsed, filtered;
+    try {
+      parsed = parseSubscription(data || "");
+      filtered = filterNodes(parsed.nodes);
+    } catch (e) { return cb("解析订阅异常：" + (e && e.message || e)); }
+    if (!parsed.total) return cb("订阅里没解析到节点（可能是专属 App 登录/加密订阅，或链接不对）");
+    if (!filtered.nodes.length)
+      return cb("解析到 " + parsed.total + " 条，过滤后 0 个可用节点");
+    var built = buildLines(filtered.nodes);
+    var st = { ts: Date.now(), total: parsed.total, ok: built.names.length,
+               skipped: parsed.skipped, filtered: filtered.filtered,
+               group: GROUP, traffic: traffic };
+    cb("", { body: built.lines.join("\n") + "\n", info: info, st: st });
+  });
+}
+
+// http-request mode: answer policy-path fetches with the converted list.
+function serve() {
+  var url = "";
+  try { url = String($request.url || ""); } catch (e) {}
+  var force = /[?&]force=1/.test(url);
+  var cache = loadJSON(CACHE_KEY);
+  if (!force && cache && cache.body && Date.now() - cache.ts < CACHE_TTL_MS)
+    return respond(cache.body, cache.info);
+  convert(function (err, res) {
+    if (err) {
+      if (cache && cache.body) return respond(cache.body, cache.info); // stale beats empty
+      return respond("# vless-sub error: " + String(err).replace(/[\r\n]+/g, " ") + "\n", "", 502);
+    }
+    saveJSON(CACHE_KEY, { ts: res.st.ts, body: res.body, info: res.info });
+    saveJSON(STATE_KEY, res.st);
+    respond(res.body, res.info);
+  });
+}
+function respond(body, info, status) {
+  var headers = { "Content-Type": "text/plain; charset=utf-8" };
+  if (info) headers["subscription-userinfo"] = info;
+  $done({ response: { status: status || 200, headers: headers, body: body } });
+}
+
+// Panel mode: install/repair the single policy-path group line, migrate
+// away the v1/v2 [Proxy] block, then self-test the serve path end to end.
+function install() {
+  getSection("Proxy Group", function (e1, group) {
+    if (e1) return fail("读 [Proxy Group] 失败：" + e1);
+    var g = guard("[Proxy Group]", group.content);
+    if (g) return fail(g);
+    postSection("Proxy Group", planGroup(group.content), function (e2) {
+      if (e2) return fail("写 [Proxy Group] 失败：" + e2 + "\n未改节点，检查配置是否托管/只读");
+      getSection("Proxy", function (e3, proxy) {
+        var note = "";
+        function verify() {
+          // force a fresh conversion through the same URL policy-path uses
+          $httpClient.get({ url: SERVE_URL + "?force=1", timeout: 30 }, function (error, response, data) {
+            var st = loadJSON(STATE_KEY);
+            if (error || !data || data.charAt(0) === "#")
+              return fail("策略组已写入，但本地转换自测失败：" + (error || trim(data || "空响应")) +
+                          "\n确认模块已启用、脚本与重写开关已开（不用开 MITM）" + note);
+            var count = data.split("\n").filter(function (l) { return trim(l) && trim(l).charAt(0) !== "#"; }).length;
+            donePanel("机场订阅 · 已就绪",
+                      stateText(st, "组「" + GROUP + "」policy-path 已写入，转换出 " + count +
+                                " 个节点，Surge 每 " + Math.round(UPDATE_INTERVAL / 360) / 10 +
+                                " 小时自动更新" + note), "good");
+          });
+        }
+        if (e3) { note = "\n（旧节点块清理跳过：读 [Proxy] 失败）"; return verify(); }
+        var stripped = stripOldBlock(proxy.content);
+        if (!stripped) { note = "\n（旧标记块损坏，手动删 [Proxy] 里 vless-sub 标记行）"; return verify(); }
+        if (!stripped.removed) return verify();
+        if (guard("[Proxy]", proxy.content)) { note = "\n（旧节点块未清理：内容含 include/脱敏）"; return verify(); }
+        postSection("Proxy", stripped.content, function (e4) {
+          if (e4) note = "\n（旧节点块清理失败，不影响新组：" + e4 + "）";
+          else note = "\n旧版写入的节点块已清理";
+          verify();
+        });
+      });
+    });
   });
 }
 function main() {
-  if (MODE === "cron") {
-    if (!AUTO) return $done({});
-    return fetchAndApply();
-  }
+  if (MODE === "serve") return serve();
   var manual = false;
   try { manual = ($trigger === "button" || $trigger === "intent"); } catch (e) {}
-  if (manual) return fetchAndApply();
-  var st = loadState();
-  if (!st) return donePanel("机场订阅", "填好模块参数 SUB_URL 后点右上角刷新\n节点写入 [Proxy] 标记块 + 策略组「" + GROUP + "」\n不用开 MITM", "info");
-  donePanel("机场订阅", stateText(st, "点右上角刷新重新抓取"), "info");
+  if (manual) return install();
+  var st = loadJSON(STATE_KEY);
+  if (!st) return donePanel("机场订阅", "填好模块参数 SUB_URL 后点右上角刷新\n写入一条 policy-path 策略组，节点本地转换\n不用开 MITM", "info");
+  donePanel("机场订阅", stateText(st, "点右上角刷新重新安装/自测"), "info");
 }
 
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { parseSubscription: parseSubscription, parseURI: parseURI,
-                     planProxy: planProxy, planGroup: planGroup, unionProxy: unionProxy,
-                     buildLines: buildLines, existingNames: existingNames,
+                     planGroup: planGroup, groupLine: groupLine,
+                     stripOldBlock: stripOldBlock, buildLines: buildLines,
                      filterNodes: filterNodes, mapFingerprint: mapFingerprint,
-                     BEGIN: BEGIN, END: END };
+                     SERVE_URL: SERVE_URL, BEGIN: BEGIN, END: END };
 } else {
   try { main(); }
   catch (e) {
-    if (MODE === "cron") $done({});
+    if (MODE === "serve") respond("# vless-sub exception: " + String(e && e.message || e).replace(/[\r\n]+/g, " ") + "\n", "", 502);
     else donePanel("机场订阅 · 异常", String(e && e.message || e), "error");
   }
 }
