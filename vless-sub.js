@@ -1,4 +1,4 @@
-// vless-sub v1: no-MITM subscription importer for Surge (iOS 6.1+).
+// vless-sub v2: no-MITM subscription importer for Surge (iOS 6.1+).
 // Panel/cron script fetches the subscription with $httpClient (plain outbound
 // request, nothing is decrypted), parses vless/ss/trojan/vmess/hy2/tuic URIs
 // (Base64 or plain list, Clash YAML, sing-box JSON), and writes the nodes
@@ -129,6 +129,19 @@ function splitURI(uri) {
   rest = rest.replace(/\/$/, "");
   return { scheme: scheme, authority: rest, query: query, name: name };
 }
+// Surge client-fingerprint only accepts apple-26 / chromium-155 / auto /
+// none (iOS 6.1+); share-link uTLS names like "safari" are rejected by the
+// profile loader (real-device error 2026-12-27), so map known names the
+// way Surge's own share-link import does and drop anything unknown.
+function mapFingerprint(fp) {
+  var v = trim(fp).toLowerCase();
+  if (!v) return "";
+  if (v === "apple-26" || v === "chromium-155" || v === "auto" || v === "none") return v;
+  if (/safari|ios|apple|macos/.test(v)) return "apple-26";
+  if (/chrome|chromium|edge|android|360|qq/.test(v)) return "chromium-155";
+  if (/firefox|golang|random/.test(v)) return "auto";
+  return "";
+}
 function tlsPairs(query, opts) {
   opts = opts || {};
   var sni = query.sni || query.peer || query.servername || query.serverName || "";
@@ -139,7 +152,10 @@ function tlsPairs(query, opts) {
   if (query.alpn) pairs.push(["alpn", query.alpn]);
   if (query.pcs || query.pinSHA256) pairs.push(["server-cert-fingerprint-sha256", query.pcs || query.pinSHA256]);
   if (query.vcn) pairs.push(["server-cert-verify-name", query.vcn]);
-  if (query.fp && !opts.noFp) pairs.push(["client-fingerprint", query.fp]);
+  if (query.fp && !opts.noFp) {
+    var fp = mapFingerprint(query.fp);
+    if (fp) pairs.push(["client-fingerprint", fp]);
+  }
   return pairs;
 }
 // ws / httpupgrade / grpc / xhttp transport pairs for vless+vmess+trojan
@@ -572,6 +588,11 @@ function parseSubscription(text) {
   });
   return { nodes: nodes, total: total, skipped: skipped };
 }
+// Built-in info-node filter: airports embed fake nodes carrying traffic /
+// expiry notices ("距离下次重置剩余：1天", "剩余流量…", "套餐到期…").
+// Always applied on top of the EXCLUDE argument, so a stale saved EXCLUDE
+// value from an older module version cannot let them through.
+var INFO_NODE_RE = /距离.*重置|下次重置|重置剩余|剩余流量|流量剩余|已用流量|可用流量|总流量|套餐到期|到期时间|到期日期|过期时间|订阅到期|官网|客服|请更新订阅|更新订阅获取|expire|expiry|traffic\s*(remaining|used|left)|remaining\s*(traffic|data)/i;
 function filterNodes(nodes) {
   var inc = null, exc = null;
   if (INCLUDE) inc = new RegExp(INCLUDE, "i");
@@ -579,7 +600,7 @@ function filterNodes(nodes) {
   var kept = [], filtered = 0;
   nodes.forEach(function (n) {
     var name = n.name || "";
-    if ((inc && !inc.test(name)) || (exc && exc.test(name))) { filtered++; return; }
+    if (INFO_NODE_RE.test(name) || (inc && !inc.test(name)) || (exc && exc.test(name))) { filtered++; return; }
     kept.push(n);
   });
   if (kept.length > MAX_NODES) { filtered += kept.length - MAX_NODES; kept = kept.slice(0, MAX_NODES); }
@@ -730,14 +751,17 @@ function postSection(name, content, cb) {
   });
 }
 function transition(fromProxy, fromGroup, toProxy, toGroup, cb) {
-  // union -> group -> final proxy: references valid at every step
+  // union -> group -> final proxy: references valid at every step.
+  // cb(err, stage): stage 1 failure means nothing was written yet
+  // (Surge validates before loading), so no rollback is needed --
+  // attempting one would re-submit the same rejected lines.
   var union = unionProxy(fromProxy, toProxy);
   postSection("Proxy", union, function (e1) {
-    if (e1) return cb("写 [Proxy] 失败：" + e1);
+    if (e1) return cb("写 [Proxy] 失败：" + e1, 1);
     postSection("Proxy Group", toGroup, function (e2) {
-      if (e2) return cb("写 [Proxy Group] 失败：" + e2);
+      if (e2) return cb("写 [Proxy Group] 失败：" + e2, 2);
       postSection("Proxy", toProxy, function (e3) {
-        cb(e3 ? "写 [Proxy] 失败：" + e3 : "");
+        cb(e3 ? "写 [Proxy] 失败：" + e3 : "", 3);
       });
     });
   });
@@ -774,7 +798,7 @@ function applyNodes(parsed, traffic) {
         if (!$persistentStore.write(JSON.stringify(bak), BACKUP_KEY))
           return fail("备份原配置失败，未做任何修改");
       } catch (e) { return fail("备份原配置异常，未做任何修改"); }
-      transition(proxy.content, group.content, newProxy, newGroup, function (err) {
+      transition(proxy.content, group.content, newProxy, newGroup, function (err, stage) {
         if (!err) {
           saveState();
           if (MODE === "cron") {
@@ -783,6 +807,7 @@ function applyNodes(parsed, traffic) {
           }
           return donePanel("机场订阅 · 已更新", stateText(st), "good");
         }
+        if (stage === 1) return fail(err + "\n未改配置（写入被 Surge 校验拒绝，原配置完好）");
         // roll back to originals with the same union trick
         transition(newProxy, newGroup, proxy.content, group.content, function (rbErr) {
           fail(err + (rbErr ? "\n回滚失败：" + rbErr + "，原配置备份在 persistentStore: " + BACKUP_KEY : "\n已回滚到原配置"));
@@ -845,7 +870,8 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = { parseSubscription: parseSubscription, parseURI: parseURI,
                      planProxy: planProxy, planGroup: planGroup, unionProxy: unionProxy,
                      buildLines: buildLines, existingNames: existingNames,
-                     filterNodes: filterNodes, BEGIN: BEGIN, END: END };
+                     filterNodes: filterNodes, mapFingerprint: mapFingerprint,
+                     BEGIN: BEGIN, END: END };
 } else {
   try { main(); }
   catch (e) {

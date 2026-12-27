@@ -3,12 +3,12 @@
 #!author=小恩老弟
 #!category=订阅
 #!system=ios
-#!arguments=GROUP:"机场订阅",GROUP_TYPE:"select",PREFIX:"",INCLUDE:"",EXCLUDE:"剩余流量|套餐到期|到期时间|官网|客服",FETCH_POLICY:"DIRECT",UA:"v2rayN/6.45",AUTO_UPDATE:"true",MAX_NODES:"200",UDP_RELAY:"true",SUB_URL:""
+#!arguments=GROUP:"机场订阅",GROUP_TYPE:"select",PREFIX:"",INCLUDE:"",EXCLUDE:"距离.*重置|下次重置|重置剩余|剩余流量|流量剩余|已用流量|套餐到期|到期时间|过期时间|官网|客服",FETCH_POLICY:"DIRECT",UA:"v2rayN/6.45",AUTO_UPDATE:"true",MAX_NODES:"200",UDP_RELAY:"true",SUB_URL:""
 #!arguments-desc=GROUP: 策略组名（专用，同名旧组会被替换）；GROUP_TYPE: select 手选/url-test 自动测速/fallback 故障转移/load-balance 负载均衡；PREFIX: 节点名前缀（可空）；INCLUDE: 只保留名称匹配此正则的节点（可空，勿含 & 与逗号）；EXCLUDE: 排除名称匹配此正则的节点（过滤流量/到期信息节点，可清空，勿含 & 与逗号）；FETCH_POLICY: 抓订阅走的策略（DIRECT 直连，机场域名直连不通改现有可用策略名，留空走规则）；UA: 抓订阅的 User-Agent（默认 v2rayN 拿通用订阅）；AUTO_UPDATE: true 每 6 小时自动更新 false 只手动点面板刷新；MAX_NODES: 最多写入节点数；UDP_RELAY: true 给 ss/trojan/vmess 开 udp-relay；SUB_URL: 机场订阅链接（必填，只存手机本地，含 token 不要外发）
 
 [Panel]
 VlessSub = title="机场订阅",content="填好 SUB_URL 后点右上角刷新",style=info,script-name=vless-sub-panel,update-interval=3600
 
 [Script]
-vless-sub-panel = type=generic,timeout=60,argument="mode=panel&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&auto={{{AUTO_UPDATE}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=1,script-update-interval=86400
-vless-sub-cron = type=cron,cronexp="0 */6 * * *",timeout=60,argument="mode=cron&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&auto={{{AUTO_UPDATE}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=1,script-update-interval=86400
+vless-sub-panel = type=generic,timeout=60,argument="mode=panel&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&auto={{{AUTO_UPDATE}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=2,script-update-interval=86400
+vless-sub-cron = type=cron,cronexp="0 */6 * * *",timeout=60,argument="mode=cron&group={{{GROUP}}}&gtype={{{GROUP_TYPE}}}&prefix={{{PREFIX}}}&include={{{INCLUDE}}}&exclude={{{EXCLUDE}}}&policy={{{FETCH_POLICY}}}&ua={{{UA}}}&auto={{{AUTO_UPDATE}}}&max={{{MAX_NODES}}}&udp={{{UDP_RELAY}}}&url={{{SUB_URL}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/vless-sub.js?v=2,script-update-interval=86400
