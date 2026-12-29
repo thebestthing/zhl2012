@@ -1,15 +1,21 @@
-#!name=Surge MCP 直连（HTTP API）
-#!desc=一键开启 Surge 官方 MCP 端点：模块覆盖 [General] 的 http-api / http-api-mcp（官方手册确认模块可覆盖 General 段），不用手改主配置，关掉模块即关闭。用法：安装后在模块参数里填 API_KEY（自己设一串随机密钥，只存手机本地，不要外发、不要贴聊天），保存启用，然后重新打开 Surge 开关让监听生效；MCP 客户端连 http://<手机地址>:6171/v1/mcp，请求头 X-Key 填同一密钥。需 Surge iOS 6.0+ 且有功能订阅（订阅锁定 MCP 返回 403，普通 HTTP API 不受影响）。远程连接前提：Surge 开着时 Tailscale App 的 VPN 必须关（iOS 只能一个 VPN），所以要让 Muse 经 Tailscale 连进来，Surge 配置里需已有 Tailscale 策略且其 [Tailscale 段] 里 allow-peer-access = true，连接地址用 Surge 那个 Tailscale 节点的尾网 IP（不是 Tailscale App 里 iphone 的 IP，两个是不同节点）；模块不能建 [Proxy] 策略，这一步模块代替不了。只在同一 Wi-Fi 下连则用手机局域网 IP 即可。安全：密钥等于 Surge 全部控制权（含跑脚本、停 Surge），监听 0.0.0.0 表示同一局域网/尾网都能尝试连接，只在可信网络开启，不用时关模块。API_KEY 留空时 http-api 行无效、模块不生效，请先填再启用。
+#!name=Surge MCP 直连（HTTP API · 一键尾网）
+#!desc=v2 一键版：模块覆盖 [General] 开启官方 MCP 端点（http-api / http-api-mcp），首页「Surge MCP」面板点刷新，脚本自动写入 Tailscale 策略行 + [Tailscale 段] 并开启 allow-peer-access，不用手改主配置、不用开 Tailscale App（iOS 只能一个 VPN，Surge 开着即可）。用法：1) 参数里填 API_KEY（自己设随机密钥，只存手机本地，不要外发、不要贴聊天）；2) 启用模块后重新打开 Surge 开关让监听生效；3) 点首页「Surge MCP」面板右上角刷新一键写入；4) 在 Surge 策略列表点开新策略完成 Tailscale 登录授权（只登一次；或在参数 TS_AUTH_KEY 填后台生成的 auth key 则自动注册免登录）；5) 把该节点尾网 IP（策略详情或 Tailscale 后台可见）告诉 Muse，连 http://<节点IP>:6171/v1/mcp，请求头 X-Key 填同一密钥。需 Surge iOS 6.1+（MCP 与 allow-peer-access 6.0+、脚本写配置段 6.1+）且有功能订阅（订阅锁定 MCP 返回 403）；主配置不能是托管/企业版。脚本幂等、写前备份到 persistentStore surge-mcp-backup-v2、失败回滚；已有 auth-key 不会被覆盖。安全：密钥等于 Surge 全部控制权（含跑脚本、停 Surge），监听 0.0.0.0 表示局域网/尾网可尝试连接，入站已用 SRC-IP 规则限 Muse 来源，不用时关模块。API_KEY 留空时 http-api 行无效、模块不生效，请先填再启用。删除：关模块即关 MCP；脚本写入的策略行与 Tailscale 段留在主配置，可手动删（删策略行在前、段在后）。
 #!author=小恩老弟
 #!category=远程控制
 #!system=ios
-#!arguments=API_KEY:"",LISTEN:"0.0.0.0",PORT:"6171",MUSE_IP:"100.80.136.15"
-#!arguments-desc=API_KEY: 必填，自己设的随机密钥（建议 20 位以上字母数字，只存手机本地，不要外发）；LISTEN: 监听地址，0.0.0.0=局域网/尾网可连，127.0.0.1=只本机 App 可连；PORT: 监听端口（默认 6171，改后客户端地址同步改）；MUSE_IP: 允许经尾网直达本端口的来源 IP（默认 Muse 的尾网 IP，变了改这里）
+#!arguments=API_KEY:"",LISTEN:"0.0.0.0",PORT:"6171",MUSE_IP:"100.80.136.15",TS_POLICY:"Muse-Tailnet",TS_SECTION:"muse-mcp",TS_HOSTNAME:"surge-iphone-mcp",TS_AUTH_KEY:""
+#!arguments-desc=API_KEY: 必填，自己设的随机密钥（建议 20 位以上字母数字，只存手机本地，不要外发）；LISTEN: 监听地址，0.0.0.0=局域网/尾网可连，127.0.0.1=只本机 App 可连；PORT: 监听端口（默认 6171，改后客户端地址同步改）；MUSE_IP: 允许经尾网直达本端口的来源 IP（默认 Muse 的尾网 IP，变了改这里）；TS_POLICY: 一键写入的 Tailscale 策略名（专用，同名旧策略会被替换，勿含 = , # &）；TS_SECTION: Tailscale 配置段名（只允许字母数字 - _，改名需重新登录）；TS_HOSTNAME: 节点在尾网里的主机名（小写字母数字 -）；TS_AUTH_KEY: 可选，Tailscale 后台生成的 auth key（填了自动注册免手动登录，只存手机本地；留空则点开策略手动授权一次）
 
 [General]
 http-api = {{{API_KEY}}}@{{{LISTEN}}}:{{{PORT}}}
 http-api-mcp = true
 http-api-tls = false
+
+[Panel]
+SurgeMCP = title="Surge MCP",content="填好 API_KEY 后点右上角刷新一键写入尾网策略",style=info,script-name=surge-mcp-panel,update-interval=3600
+
+[Script]
+surge-mcp-panel = type=generic,timeout=60,argument="policy={{{TS_POLICY}}}&section={{{TS_SECTION}}}&hostname={{{TS_HOSTNAME}}}&authkey={{{TS_AUTH_KEY}}}&port={{{PORT}}}",script-path=https://raw.githubusercontent.com/thebestthing/zhl2012/main/surge-mcp.js?v=2,script-update-interval=86400
 
 [Rule]
 AND,((SRC-IP,{{{MUSE_IP}}}),(DEST-PORT,{{{PORT}}})),DIRECT
